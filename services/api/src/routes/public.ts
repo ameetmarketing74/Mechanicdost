@@ -11,7 +11,7 @@ export async function publicRoutes(app: FastifyInstance) {
   app.get('/public/corridors', async () => many(pool,
     `select slug, highway, name_en, name_hi,
        (select count(*) from mechanic_profiles m where m.id_check = 'approved' and m.suspended_at is null and st_dwithin(m.base, c.path, 25000)) as mechanics
-     from corridor_segments c where live order by name_en`));
+     from corridor_segments c where live order by highway, st_y(st_startpoint(path::geometry)) desc`));
 
   /** Labour ranges and fees, the same ones a driver sees before asking for help. */
   app.get('/public/rates', async () => ({

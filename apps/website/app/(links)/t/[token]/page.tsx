@@ -32,7 +32,7 @@ export default function Track() {
     <div className="link-truck"><FaultArt fault={job.fault} size={64} /><div><h1>{plate(job.registration)}</h1><p>{faultName(job.fault, lang)}{job.landmark && `, ${job.landmark}`}</p></div></div>
     {left !== null && <div className="banner good"><b>{left > 0 ? t(`लगभग ${left} मिनट`, `About ${left} minutes`) : t('मैकेनिक को देरी हो रही है', 'The mechanic is running late')}</b>{t(`${job.mechanic_name} ट्रक की ओर आ रहे हैं।`, `${job.mechanic_name} is coming to the truck.`)}</div>}
     {ended ? <div className="banner warn"><b>{job.status === 'cancelled' ? t('मांग रद्द हो गई', 'Request cancelled') : t('ट्रक को टो चाहिए', 'The truck needs a tow')}</b></div>
-      : <ol className="link-steps">{STEPS.map(([, hi, en], i) => <li key={en} className={i < step || step === 4 ? 'done' : i === step ? 'now' : ''} aria-current={i === step ? 'step' : undefined}>{t(hi, en)}</li>)}</ol>}
+      : <ol className="link-steps">{STEPS.map(([, hi, en], i) => <li key={en} className={i < step || step === 4 ? 'done' : i === step ? 'current' : ''} aria-current={i === step ? 'step' : undefined}>{t(hi, en)}</li>)}</ol>}
     <p className="muted">{t(`मदद ${clock(job.created_at)} बजे मांगी गई। यह पेज खुद अपडेट होता है।`, `Help was requested at ${clock(job.created_at)}. This page updates by itself.`)}</p>
   </LinkShell>;
 }

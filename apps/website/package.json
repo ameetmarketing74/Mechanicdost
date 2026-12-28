@@ -1,1 +1,6 @@
-{"name":"mechanicdost-website","version":"1.0.0","private":true}
+{
+  "name": "mechanicdost-website", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "dev": "next dev -p 3000", "build": "next build", "start": "next start -p 3000", "typecheck": "tsc --noEmit" },
+  "dependencies": { "@md/web": "*", "leaflet": "^1.9.4", "next": "^16.5.3", "react": "^19.3.1", "react-dom": "^19.3.1" },
+  "devDependencies": { "@types/leaflet": "^1.9.0", "@types/node": "^22", "@types/react": "^19", "@types/react-dom": "^19", "typescript": "^5.9" }
+}

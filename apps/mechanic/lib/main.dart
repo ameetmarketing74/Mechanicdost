@@ -7,6 +7,7 @@ import 'shell.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await session.start('mechanic');
+  await pushAlerts.start();
   runApp(MdApp(
     title: 'MechanicDost Partner',
     tagline: () => tr('हाईवे के काम, सीधे आपके फोन पर।', 'Highway jobs, straight to your phone.'),

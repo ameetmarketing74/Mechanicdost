@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
+/// Whole rupees, rounded down, so the promise is never higher than the payment.
+String _rupees(Object? paise) => money((paise as num) ~/ 100 * 100);
+
 /// Full-screen job alert with a loud sound. Closes itself when the time is over.
 /// Returns the job id when the mechanic takes the job.
 class AlertScreen extends StatefulWidget {
@@ -101,7 +104,7 @@ class _AlertScreenState extends State<AlertScreen> {
           const SizedBox(height: 14),
           Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: MdColors.marigold, borderRadius: BorderRadius.circular(22)), child: Column(children: [
             Text(tr('आपकी कमाई', 'You earn'), style: textOf(context).bodyLarge),
-            FittedBox(child: Text('${money(a['earn_min_paise'] as num)} – ${money(a['earn_max_paise'] as num)}', style: textOf(context).displaySmall)),
+            FittedBox(child: Text('${_rupees(a['earn_min_paise'])} – ${_rupees(a['earn_max_paise'])}', style: textOf(context).displaySmall)),
             Text(tr('कमीशन काटने के बाद। पार्ट्स अलग।', 'After commission. Parts are extra.'), style: textOf(context).bodySmall?.copyWith(color: MdColors.ink)),
           ])),
           const SizedBox(height: 12),

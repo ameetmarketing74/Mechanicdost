@@ -10,3 +10,6 @@ key.properties
 *.jks
 .flutter-plugins*
 local.properties
+
+# Firebase settings belong to the owner and are added at build time
+google-services.json

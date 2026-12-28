@@ -1,0 +1,41 @@
+# Everything on one computer, with demo data, for trying the product.
+#   docker compose up --build      then open http://localhost:3000 and http://localhost:3001
+# Log in anywhere with the code 123456. Not for production: see docs/CONNECT.md.
+x-api: &api
+  build: { context: ., dockerfile: services/api/Dockerfile }
+  environment: &env
+    NODE_ENV: development
+    DATABASE_URL: postgres://md:md@db/md
+    UPLOAD_DIR: /data/uploads
+    WEBSITE_URL: http://localhost:3000
+  volumes: [uploads:/data/uploads]
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment: { POSTGRES_USER: md, POSTGRES_PASSWORD: md, POSTGRES_DB: md }
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U md -h 127.0.0.1"], interval: 3s, retries: 30 }
+  setup:
+    <<: *api
+    command: sh -c "node src/migrate.ts && node src/seed.ts --demo"
+    environment: { <<: *env, ADMIN_PHONE: "+919000000000" }
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *api
+    ports: ["4000:4000"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+  worker:
+    <<: *api
+    command: node src/worker.ts
+    depends_on: { setup: { condition: service_completed_successfully } }
+  website:
+    build: { context: ., dockerfile: apps/Dockerfile, args: { APP: website } }
+    environment: { API_URL: "http://api:4000" }
+    ports: ["3000:3000"]
+    depends_on: [api]
+  crm:
+    build: { context: ., dockerfile: apps/Dockerfile, args: { APP: admin } }
+    environment: { API_URL: "http://api:4000", INSECURE_COOKIE: "1" }
+    ports: ["3001:3000"]
+    depends_on: [api]
+volumes: { database: {}, uploads: {} }

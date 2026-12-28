@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
@@ -17,6 +19,21 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _index = 0;
   bool _wasOwner = ownerMode;
+  late final StreamSubscription<String> _taps;
+
+  @override
+  void initState() {
+    super.initState();
+    void open(String id) { if (mounted) push<void>(context, JobScreen(id)); }
+    _taps = pushAlerts.opened.listen(open);
+    if (pushAlerts.takeFirst() case final String id) WidgetsBinding.instance.addPostFrameCallback((_) => open(id));
+  }
+
+  @override
+  void dispose() {
+    _taps.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: session, builder: (context, _) => _tabs(context));

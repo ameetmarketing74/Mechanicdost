@@ -1,9 +1,18 @@
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
+import { globSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.otf': 'font/otf', '.wav': 'audio/wav' };
+
+export const ROOT = join(import.meta.dirname, '../..');
+
+/** English label to its Hindi versions, read from the apps themselves so scripts never go out of date. */
+const hindi = {};
+for (const file of globSync(['apps/*/lib/**/*.dart', 'packages/md_core/lib/**/*.dart'], { cwd: ROOT })) {
+  for (const [, , hi, , en] of readFileSync(join(ROOT, file), 'utf8').matchAll(/tr\((['"])(.*?)\1,\s*(['"])(.*?)\3\)/g)) (hindi[en] ??= new Set()).add(hi);
+}
 
 /** Serves a finished Flutter web build on localhost. */
 export function serve(dir, port) {
@@ -25,7 +34,7 @@ export async function launch() {
 /** A phone running one of the apps, driven through its accessibility labels. */
 export class Phone {
   static async open(browser, url, { language = 'en', at = { latitude: 28.095, longitude: 76.63 } } = {}) {
-    const context = await browser.newContext({ viewport: { width: 412, height: 892 }, deviceScaleFactor: 2, permissions: ['geolocation'], geolocation: { ...at, accuracy: 12 }, ignoreHTTPSErrors: true });
+    const context = await browser.newContext({ timezoneId: 'Asia/Kolkata', viewport: { width: 412, height: 892 }, deviceScaleFactor: 2, permissions: ['geolocation'], geolocation: { ...at, accuracy: 12 }, ignoreHTTPSErrors: true });
     const phone = new Phone();
     phone.page = await context.newPage();
     phone.errors = [];
@@ -37,39 +46,60 @@ export class Phone {
     await phone.page.evaluate(() => document.querySelector('flt-semantics-placeholder').click());
     return phone;
   }
-  t(hi, en) { return this.language === 'hi' ? hi : en; }
-  /** The closest match for a label: exact names win over partial ones, controls over plain text. */
-  async find(text, timeout = 12000) {
+  /** The label as shown in this phone's language. */
+  names(en) { return en instanceof RegExp ? [en] : this.language === 'hi' && hindi[en] ? [...hindi[en]] : [en]; }
+  /** Finds a control by its English label. Exact names win over partial ones, controls over plain text. */
+  async find(label, { near, timeout = 12000 } = {}) {
     const p = this.page, until = Date.now() + timeout;
-    const options = [p.getByRole('button', { name: text, exact: true }), p.getByRole('tab', { name: text }), p.getByText(text, { exact: true }), p.getByLabel(text, { exact: true }), p.getByRole('button', { name: text }), p.getByLabel(text), p.getByText(text)];
+    const anchor = near && await this.find(near, { timeout });
+    const kinds = (text) => [p.getByRole('button', { name: text, exact: true }), p.getByRole('tab', { name: text }), p.getByText(text, { exact: true }), p.getByLabel(text, { exact: true }), p.getByRole('button', { name: text }), p.getByLabel(text), p.getByText(text)];
+    const options = this.names(label).map(kinds);
     while (Date.now() < until) {
-      for (const option of options) {
-        for (const element of await option.all()) {
+      for (let k = 0; k < 7; k++) {
+        const boxes = [];
+        for (const option of options) for (const element of await option[k].all()) {
           const box = await element.boundingBox().catch(() => null);
-          if (box && box.width > 0 && box.height < 700 && box.y + box.height / 2 > 0 && box.y + box.height / 2 < 892) return box;
+          if (box && box.width > 0 && box.height < 700 && box.y + box.height / 2 > 0 && box.y + box.height / 2 < 892) boxes.push(box);
         }
+        if (anchor) boxes.sort((a, b) => Math.abs(a.y - anchor.y) - Math.abs(b.y - anchor.y));
+        if (boxes.length) return boxes[0];
       }
       await p.waitForTimeout(150);
     }
-    throw new Error(`"${text}" is not on the screen`);
+    throw new Error(`"${label}" is not on the screen`);
   }
-  async tap(text) {
-    const box = await this.find(text);
+  async has(label, timeout = 1500) { return this.find(label, { timeout }).then(() => true, () => false); }
+  async tap(label, options) {
+    const box = await this.find(label, options);
     await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await this.settle();
     await this.page.mouse.move(206, 2);
   }
   async type(text) { await this.page.keyboard.type(text, { delay: 30 }); await this.settle(200); }
+  /** Taps a photo button and hands it a picture, as the camera would. */
+  async photo(label, file, options) {
+    const chooser = this.page.waitForEvent('filechooser', { timeout: 12000 });
+    chooser.catch(() => {});
+    await this.tap(label, options);
+    if (await this.has('Gallery', 1200)) await this.tap('Gallery');
+    await (await chooser).setFiles(file);
+    await this.settle(1800);
+  }
   async scroll(dy) { await this.page.mouse.move(206, 560); await this.page.mouse.wheel(0, dy); await this.settle(500); }
   async settle(ms = 700) { await this.page.waitForTimeout(ms); }
+  async back() { await this.page.mouse.click(26, 32); await this.settle(); await this.page.mouse.move(206, 2); }
   async shot(path) { await this.settle(600); await this.page.screenshot({ path }); }
-  async signIn(phone) {
+  async signIn(phone, shot = async () => {}) {
+    await shot('language');
     if (this.language === 'en') await this.tap('English');
-    await this.tap(this.t('आगे बढ़ें', 'Continue'));
+    await this.tap('Continue');
     await this.type(phone);
-    await this.tap(this.t('कोड भेजें', 'Send code'));
+    await shot('mobile-number');
+    await this.tap('Send code');
+    await this.find('Log in');
     await this.type('123456');
-    await this.tap(this.t('लॉगिन करें', 'Log in'));
+    await shot('code');
+    await this.tap('Log in');
     await this.settle(1500);
   }
 }

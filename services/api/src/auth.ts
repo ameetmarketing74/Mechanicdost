@@ -19,10 +19,13 @@ export async function requestOtp(phone: string) {
   const recent = await one(pool,
     `select count(*) as n from otp_codes where phone = $1 and created_at > now() - interval '10 minutes'`, [phone]);
   if (recent!.n >= 3) throw new AppError(429, 'too_many_codes');
-  const code = config.testOtp ?? String(randomInt(100_000, 1_000_000));
+  const reviewer = config.reviewLogin?.[0] === phone;
+  // Staff accounts never get a fixed code.
+  if (reviewer && await one(pool, 'select 1 from staff s join users u on u.id = s.user_id where u.phone = $1', [phone])) throw forbidden();
+  const code = reviewer ? config.reviewLogin![1] : config.testOtp ?? String(randomInt(100_000, 1_000_000));
   await pool.query(`insert into otp_codes (phone, code_hash, expires_at) values ($1, $2, now() + interval '10 minutes')`,
     [phone, hmac(`${phone}:${code}`)]);
-  await connectors.sms.send(phone, `${code} is your MechanicDost login code. Do not share it.`, 'login_code');
+  if (!reviewer) await connectors.sms.send(phone, `${code} is your MechanicDost login code. Do not share it.`, 'login_code');
 }
 
 export async function verifyOtp(phone: string, code: string, app: App) {
@@ -85,7 +88,10 @@ export async function currentStaff(request: FastifyRequest, ...roles: StaffRole[
 
 export async function signOut(request: FastifyRequest) {
   const token = bearer(request);
-  if (token) await pool.query('delete from sessions where token_hash = $1', [sha256(token)]);
+  if (!token) return;
+  // Alerts stop reaching a phone that has signed out.
+  await pool.query(`with gone as (delete from sessions where token_hash = $1 returning user_id)
+    update users set push_token = null where id in (select user_id from gone)`, [sha256(token)]);
 }
 
 export async function deleteAccount(db: Db, userId: string) {

@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Notifications work once google-services.json from Firebase is placed in this folder.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
+// The Play Store key stays outside the code: android/key.properties names it (see docs/CONNECT.md).
+val key = Properties().apply { rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
 android {
     namespace = "com.ameetpandey.mechanicdost"
@@ -15,10 +23,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ameetpandey.mechanicdost"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -29,11 +34,18 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (key.isNotEmpty()) create("play") {
+            storeFile = rootProject.file(key.getProperty("storeFile"))
+            storePassword = key.getProperty("storePassword")
+            keyAlias = key.getProperty("keyAlias")
+            keyPassword = key.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the Play key the build can be tried on a phone but not uploaded.
+            signingConfig = signingConfigs.getByName(if (key.isNotEmpty()) "play" else "debug")
         }
     }
 }

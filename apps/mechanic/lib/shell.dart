@@ -28,10 +28,14 @@ class _ShellState extends State<Shell> {
   Object? _error;
   Timer? _alerts, _status;
   bool _ringing = false;
+  late final StreamSubscription<String> _taps;
 
   @override
   void initState() {
     super.initState();
+    void open(String id) { if (mounted && !_ringing) push<void>(context, JobScreen(id)).then((_) => _refresh()); }
+    _taps = pushAlerts.opened.listen(open);
+    if (pushAlerts.takeFirst() case final String id) WidgetsBinding.instance.addPostFrameCallback((_) => open(id));
     _refresh();
     _alerts = Timer.periodic(const Duration(seconds: 4), (_) => _checkAlerts());
     _status = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
@@ -39,6 +43,7 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    _taps.cancel();
     _alerts?.cancel();
     _status?.cancel();
     _tracker.dispose();

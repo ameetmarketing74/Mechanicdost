@@ -21,8 +21,8 @@ export default function Mechanics() {
       <td><div className="row tight">{m.suspended_at ? <Tag tone="bad">On hold</Tag> : <Tag tone={ID_CHECK[m.id_check]![1]}>{ID_CHECK[m.id_check]![0]}</Tag>}{m.skill_checked && <Tag tone="good">Skills checked</Tag>}</div></td>
       <td className="wrap">{m.skills.map((f: string) => faultName(f)).join(', ') || '–'}<br /><small>{m.radius_km} km{m.night_available && ', nights too'}</small></td>
       <td className="num">{m.accept_percent === null ? '–' : `${m.accept_percent}%`}</td><td className="num">{m.jobs_completed}</td><td className="num">{m.rating_avg > 0 ? m.rating_avg.toFixed(1) : '–'}</td>
-      <td>{Number(m.dropped) + Number(m.disputes) === 0 ? '–' : <>{m.dropped > 0 && <>{m.dropped} dropped<br /></>}{m.disputes > 0 && `${m.disputes} disputes`}</>}</td><td className="num">{money(m.due_paise)}</td>
-      <td>{canEdit && <div className="actions">{!m.skill_checked && <button className="link" onClick={() => update(m, { skillChecked: true }, `Mark ${m.name}'s skills as checked?`, 'Mark as checked')}>Skills checked</button>}
+      <td>{Number(m.dropped) + Number(m.disputes) === 0 ? '–' : <>{m.dropped > 0 && <>{m.dropped} dropped<br /></>}{m.disputes > 0 && `${m.disputes} ${Number(m.disputes) === 1 ? 'dispute' : 'disputes'}`}</>}</td><td className="num">{money(m.due_paise)}</td>
+      <td>{canEdit && <div className="actions">{!m.skill_checked && <button className="link" onClick={() => update(m, { skillChecked: true }, `Mark ${m.name}'s skills as checked?`, 'Mark as checked')}>Confirm skills</button>}
         <button className="link danger-text" onClick={() => update(m, { suspended: !m.suspended_at }, m.suspended_at ? `Let ${m.name} work again?` : `Put ${m.name} on hold?`, m.suspended_at ? 'Allow' : 'Put on hold', !m.suspended_at)}>{m.suspended_at ? 'Allow again' : 'Put on hold'}</button></div>}</td></tr>}</Table>
   </Page>;
 }

@@ -16,8 +16,10 @@ export const config = {
   websiteUrl: required('WEBSITE_URL', 'http://localhost:3000'),
   corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001').split(','),
   uploadDir: env.UPLOAD_DIR ?? './uploads',
-  /** Fixed login code for development and store reviewers' test numbers. Never active in production. */
+  /** Fixed login code for development. Never active in production. */
   testOtp: production ? undefined : (env.TEST_OTP ?? '123456'),
+  /** One test number for the Play Store reviewer, as `+91XXXXXXXXXX:123456`. Remove it after the review. */
+  reviewLogin: env.REVIEW_LOGIN?.split(':') as [phone: string, code: string] | undefined,
   googleMapsKey: env.GOOGLE_MAPS_KEY,
   fcmServiceAccount: env.FCM_SERVICE_ACCOUNT, // service-account JSON
 };

@@ -41,7 +41,8 @@ export async function seedAdmin(db: Db, phone: string) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   await seedBase(pool as unknown as Db);
   if (process.env.ADMIN_PHONE) await seedAdmin(pool as unknown as Db, process.env.ADMIN_PHONE);
-  if (process.argv.includes('--demo')) {
+  // Demo people are added once, and never to the real database.
+  if (process.argv.includes('--demo') && (await pool.query('select 1 from jobs limit 1')).rowCount === 0) {
     if (config.production) throw new Error('Demo data is not allowed in production');
     const { seedDemo } = await import('./demo.ts');
     await seedDemo();

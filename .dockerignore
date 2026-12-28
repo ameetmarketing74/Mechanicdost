@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/build
+**/.dart_tool
+apps/driver
+apps/mechanic
+packages/md_core
+.git
+.env
+services/api/uploads

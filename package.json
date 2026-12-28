@@ -1,0 +1,5 @@
+{
+  "name": "mechanicdost", "private": true,
+  "workspaces": ["packages/web", "apps/admin", "apps/website"],
+  "scripts": { "build": "npm run build --workspaces --if-present", "typecheck": "npm run typecheck --workspaces --if-present" }
+}

@@ -1,0 +1,1 @@
+{ "name": "@md/web", "version": "1.0.0", "private": true, "type": "module", "exports": { ".": "./index.ts", "./map": "./map.tsx", "./tokens.css": "./tokens.css" }, "peerDependencies": { "react": "^19", "leaflet": "^1.9" } }

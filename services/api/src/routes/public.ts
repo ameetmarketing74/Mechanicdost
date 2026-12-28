@@ -13,6 +13,12 @@ export async function publicRoutes(app: FastifyInstance) {
        (select count(*) from mechanic_profiles m where m.id_check = 'approved' and m.suspended_at is null and st_dwithin(m.base, c.path, 25000)) as mechanics
      from corridor_segments c where live order by name_en`));
 
+  /** Labour ranges and fees, the same ones a driver sees before asking for help. */
+  app.get('/public/rates', async () => ({
+    rates: await many(pool, 'select fault, class, labour_min_paise, labour_max_paise from rate_cards order by fault, class'),
+    ...await one(pool, `select visit_base_paise, visit_per_km_paise, night_fee_paise, to_char(night_start, 'HH24:MI') as night_start, to_char(night_end, 'HH24:MI') as night_end from settings`),
+  }));
+
   app.post('/public/leads', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request) => {
     const b = z.object({
       kind: z.enum(['mechanic', 'fleet']), name: s.text(100), phone: s.phone, city: s.text(100).optional(),

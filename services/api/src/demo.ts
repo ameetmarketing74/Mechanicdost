@@ -143,7 +143,7 @@ export async function seedDemo() {
   await mechanics[lm]!('POST', `/jobs/${live}/messages`, { body: 'ठीक है, 10 मिनट में पहुंच रहा हूं' });
   const waiting = await raise(1, 'engine', 28.04, 76.53, 'Bawal chowk');
   await progress(waiting, 1, await take(waiting, 1), 'estimate', 2600, ['Injector pipe', 1450]);
-  await raise(2, 'overheating', 26.99, 75.86, 'Jaipur entry, NH-48', { injury: false });
+  await raise(2, 'brake', 26.99, 75.86, 'Jaipur entry, NH-48', { injury: false });
   await tick(); await tick(); await tick(); await tick();
   await housekeeping();
 

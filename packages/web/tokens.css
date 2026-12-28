@@ -1,0 +1,17 @@
+@font-face { font-family: Hind; font-weight: 400; font-display: swap; src: url('./fonts/Hind-Regular.ttf'); }
+@font-face { font-family: Hind; font-weight: 500; font-display: swap; src: url('./fonts/Hind-Medium.ttf'); }
+@font-face { font-family: Hind; font-weight: 600; font-display: swap; src: url('./fonts/Hind-SemiBold.ttf'); }
+@font-face { font-family: Hind; font-weight: 700; font-display: swap; src: url('./fonts/Hind-Bold.ttf'); }
+
+:root {
+  --green: #0B7A4B; --green-dark: #07573A; --green-soft: #E6F4EC; --marigold: #FFB31A; --marigold-soft: #FFF3D9; --amber: #8A5300;
+  --red: #D92D20; --red-soft: #FDECEA; --ink: #12211B; --muted: #5B6B64; --line: #E3E9E6; --canvas: #F5F8F6; --surface: #fff;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: Hind, system-ui, sans-serif; color: var(--ink); line-height: 1.5; }
+:focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.map { width: 100%; border-radius: 16px; background: #E9EFEB; isolation: isolate; font-family: inherit; }
+.map-pin { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; color: #fff; display: grid; place-items: center; box-shadow: 0 3px 8px #0005; }
+.map-pin-alert { box-shadow: 0 0 0 7px #D92D2040, 0 3px 8px #0005; }

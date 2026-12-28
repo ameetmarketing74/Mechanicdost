@@ -129,7 +129,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { q, status } = search.parse(request.query);
     return many(pool,
       `select m.user_id as id, u.name, u.phone, m.garage_name, m.id_check, m.skill_checked, m.online, m.night_available, m.suspended_at, m.rating_avg,
-         m.jobs_completed, m.skills, m.radius_km, st_y(m.base::geometry) as lat, st_x(m.base::geometry) as lng,
+         m.jobs_completed, m.skills::text[] as skills, m.radius_km, st_y(m.base::geometry) as lat, st_x(m.base::geometry) as lng,
          (select coalesce(sum(amount_paise), 0) from commission_ledger l where l.mechanic_id = m.user_id) as due_paise,
          (select round(avg((response = 'accepted')::int) * 100) from dispatch_attempts a where a.mechanic_id = m.user_id and response in ('accepted', 'rejected', 'expired')) as accept_percent,
          (select count(*) from dispatch_attempts a where a.mechanic_id = m.user_id and a.response = 'rejected' and a.reject_reason is not null
@@ -371,6 +371,7 @@ export async function adminRoutes(app: FastifyInstance) {
       wave_radii_km: z.array(z.number().int().min(1).max(100)).min(1).max(5).refine((r) => r.every((v, i) => i === 0 || v > r[i - 1]!)),
       wave_seconds: z.number().int().min(10).max(300), commission_bps: z.number().int().min(0).max(5000),
       night_fee_paise: s.paise, visit_base_paise: s.paise, visit_per_km_paise: s.paise,
+      night_start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), night_end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       reapproval_bps: z.number().int().min(0).max(10_000), location_retention_days: z.number().int().min(1).max(365), helpline: z.string().max(20),
     }).partial().parse(request.body);
     const entries = Object.entries(b);

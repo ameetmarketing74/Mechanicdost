@@ -1,0 +1,52 @@
+name: md_core
+description: Shared login, design, job and network code for the MechanicDost apps.
+version: 0.0.1
+homepage:
+
+environment:
+  sdk: ^3.14.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  audioplayers: ^6.8.1
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_map: ^8.4.0
+  flutter_secure_storage: ^11.2.0
+  geolocator: ^14.2.0
+  http: ^1.7.0
+  image_picker: ^1.2.4
+  latlong2: ^0.10.1
+  material_ui: ^1.14.0
+  path_provider: ^2.1.7
+  qr_flutter: ^4.1.0
+  record: ^7.2.0
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/alert.wav
+  fonts:
+    - family: Hind
+      fonts:
+        - asset: fonts/Hind-Regular.ttf
+        - asset: fonts/Hind-Medium.ttf
+          weight: 500
+        - asset: fonts/Hind-SemiBold.ttf
+          weight: 600
+        - asset: fonts/Hind-Bold.ttf
+          weight: 700

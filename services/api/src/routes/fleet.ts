@@ -35,12 +35,14 @@ export async function fleetRoutes(app: FastifyInstance) {
 
   app.get('/fleet', async (request) => {
     const { fleet } = await ownFleet(request);
-    const [drivers, preferred, summary] = await Promise.all([
+    const [drivers, preferred, past, summary] = await Promise.all([
       many(pool, `select u.id, u.name, u.phone, v.registration from fleet_drivers fd join users u on u.id = fd.driver_id
         left join vehicles v on v.driver_id = u.id and v.fleet_id = fd.fleet_id and v.archived_at is null
         where fd.fleet_id = $1 order by u.name nulls last`, [fleet.id]),
       many(pool, `select u.id, u.name, m.garage_name, m.rating_avg, m.jobs_completed from preferred_mechanics p
         join mechanic_profiles m on m.user_id = p.mechanic_id join users u on u.id = m.user_id where p.fleet_id = $1`, [fleet.id]),
+      many(pool, `select distinct u.id, u.name, m.garage_name, m.rating_avg from jobs j join mechanic_profiles m on m.user_id = j.mechanic_id
+        join users u on u.id = m.user_id where j.fleet_id = $1 and j.completed_at is not null order by m.rating_avg desc limit 50`, [fleet.id]),
       one(pool, `select
           (select count(*) from vehicles where fleet_id = $1 and archived_at is null) as vehicles,
           count(*) filter (where j.status not in ('paid', 'closed', 'cancelled', 'tow_required')) as open_jobs,
@@ -50,7 +52,7 @@ export async function fleetRoutes(app: FastifyInstance) {
             = date_trunc('month', now() at time zone 'Asia/Kolkata')), 0) as month_spend_paise
         from jobs j left join invoices i on i.job_id = j.id where j.fleet_id = $1`, [fleet.id]),
     ]);
-    return { ...fleet, drivers, preferred, summary };
+    return { ...fleet, drivers, preferred, past_mechanics: past, summary };
   });
 
   app.post('/fleet/drivers', async (request) => {

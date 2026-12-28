@@ -26,6 +26,16 @@ export async function loadJob(db: Db, id: string, user: User, lock = false): Pro
   throw notFound();
 }
 
+export const FINISHED = ['paid', 'closed', 'cancelled', 'tow_required'];
+
+/** Files named in a request must have been uploaded to this job by the same person. */
+export async function checkFiles(db: Db, jobId: string, userId: string, ids: (string | undefined)[]) {
+  const wanted = [...new Set(ids.filter(Boolean))];
+  if (wanted.length === 0) return;
+  const found = await one(db, 'select count(*) as n from media where id = any($1::uuid[]) and job_id = $2 and owner_id = $3', [wanted, jobId, userId]);
+  if (found!.n !== wanted.length) throw invalid('wrong_file');
+}
+
 function only(viewer: Viewer, ...allowed: Viewer[]) {
   if (!allowed.includes(viewer)) throw forbidden();
 }
@@ -53,6 +63,8 @@ export async function createJob(db: Db, user: User, input: NewJob): Promise<Row>
   if (!vehicle) throw notFound();
   const allowed = user.staffRole || [vehicle.driver_id, vehicle.owner_id, vehicle.created_by].includes(user.id);
   if (!allowed) throw notFound();
+
+  if (input.reworkOf && !await one(db, 'select 1 from jobs where id = $1 and vehicle_id = $2', [input.reworkOf, vehicle.id])) throw notFound();
 
   const price = await quote(db, input.fault, vehicle.class);
   const driverId = vehicle.driver_id ?? (user.staffRole || vehicle.owner_id === user.id ? null : user.id);
@@ -113,6 +125,11 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     settings(db),
     viewer === 'mechanic' && one(db, 'select r.labour_min_paise, r.labour_max_paise from rate_cards r join vehicles v on v.class = r.class where v.id = $1 and r.fault = $2', [job.vehicle_id, job.fault]),
   ]);
+  // Phone numbers are for reaching each other during the job, not a contact list to keep.
+  if (viewer !== 'staff' && FINISHED.includes(job.status)) {
+    if (driver) delete driver.phone;
+    if (mechanic) delete mechanic.phone;
+  }
   const customer = viewer === 'driver' || viewer === 'owner' || viewer === 'staff';
   const { client_key, arrival_code, location, share_token, risk_flags, caller_phone, ...rest } = job;
   return {
@@ -185,6 +202,7 @@ export interface NewEstimate {
 export async function sendEstimate(db: Db, job: Row, viewer: Viewer, user: User, input: NewEstimate) {
   only(viewer, 'mechanic');
   if (!['arrived', 'estimate_sent', 'estimate_approved', 'repairing'].includes(job.status)) throw conflict('wrong_status');
+  await checkFiles(db, job.id, user.id, input.parts.flatMap((p) => [p.photoId, p.billId]));
   const s = await settings(db);
   const visit = visitFee(s, job.distance_m ?? 0);
   const night = job.night ? s.night_fee_paise : 0;
@@ -250,8 +268,9 @@ export async function finishWork(db: Db, job: Row, viewer: Viewer, user: User) {
 }
 
 /** Adds the photos of parts to the approved estimate after the part has been bought. */
-export async function attachPartProof(db: Db, job: Row, viewer: Viewer, partId: string, photoId?: string, billId?: string) {
+export async function attachPartProof(db: Db, job: Row, viewer: Viewer, user: User, partId: string, photoId?: string, billId?: string) {
   only(viewer, 'mechanic');
+  await checkFiles(db, job.id, user.id, [photoId, billId]);
   const result = await db.query(
     `update estimate_parts p set photo_id = coalesce($3, photo_id), bill_id = coalesce($4, bill_id)
      from estimates e where p.id = $2 and e.id = p.estimate_id and e.job_id = $1`, [job.id, partId, photoId ?? null, billId ?? null]);
@@ -318,6 +337,7 @@ async function confirmVisitFee(db: Db, job: Row, mechanic: boolean, user: User, 
 export async function rate(db: Db, job: Row, viewer: Viewer, user: User, score: number, details: object, comment?: string, voiceId?: string) {
   if (!['completed', 'paid', 'closed'].includes(job.status)) throw conflict('wrong_status');
   if (viewer === 'staff') throw forbidden();
+  await checkFiles(db, job.id, user.id, [voiceId]);
   const to = viewer === 'mechanic' ? job.driver_id ?? job.created_by : job.mechanic_id;
   await db.query(
     `insert into ratings (job_id, from_user, to_user, score, details, comment, voice_id) values ($1, $2, $3, $4, $5, $6, $7)

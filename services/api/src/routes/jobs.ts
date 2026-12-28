@@ -65,7 +65,7 @@ export async function jobRoutes(app: FastifyInstance) {
   action('estimate/approve', none, (db, c) => jobs.decideEstimate(db, c.job, true, { viewer: c.viewer, userId: c.user.id }));
   action('estimate/reject', none, (db, c) => jobs.decideEstimate(db, c.job, false, { viewer: c.viewer, userId: c.user.id }));
   action('part-proof', z.object({ partId: s.id, photoId: s.id.optional(), billId: s.id.optional() }),
-    (db, c, b) => jobs.attachPartProof(db, c.job, c.viewer, b.partId, b.photoId, b.billId));
+    (db, c, b) => jobs.attachPartProof(db, c.job, c.viewer, c.user, b.partId, b.photoId, b.billId));
   action('repair', none, (db, c) => jobs.startRepair(db, c.job, c.viewer, c.user));
   action('finish', none, (db, c) => jobs.finishWork(db, c.job, c.viewer, c.user));
   action('confirm', none, (db, c) => jobs.confirmWork(db, c.job, c.viewer, c.user));
@@ -112,6 +112,7 @@ export async function jobRoutes(app: FastifyInstance) {
     const body = z.object({ body: s.text(1000).optional(), mediaId: s.id.optional() }).parse(request.body);
     if (!body.body && !body.mediaId) throw invalid('empty_message');
     await jobs.loadJob(pool, id, user);
+    await jobs.checkFiles(pool, id, user.id, [body.mediaId]);
     return one(pool, 'insert into messages (job_id, sender_id, body, media_id) values ($1, $2, $3, $4) returning id',
       [id, user.id, body.body ?? null, body.mediaId ?? null]);
   });
@@ -119,6 +120,7 @@ export async function jobRoutes(app: FastifyInstance) {
   app.post('/jobs/:id/call', async (request) => {
     const user = await currentUser(request);
     const { job, viewer } = await jobs.loadJob(pool, s.params.parse(request.params).id, user);
+    if (jobs.FINISHED.includes(job.status)) throw conflict('nobody_to_call');
     const otherId = viewer === 'mechanic' ? job.driver_id ?? job.created_by : job.mechanic_id;
     const other = otherId && await one(pool, 'select phone from users where id = $1', [otherId]);
     if (!other) throw conflict('nobody_to_call');

@@ -82,7 +82,8 @@ class ContactButtons extends StatelessWidget {
   final String name;
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(child: ActionButton(outlined: true, icon: Icons.call_rounded, label: tr('कॉल', 'Call'), color: MdColors.green, action: () async {
+        // Numbers are shared only while the job is open.
+        if (!job.finished) ...[Expanded(child: ActionButton(outlined: true, icon: Icons.call_rounded, label: tr('कॉल', 'Call'), color: MdColors.green, action: () async {
           final result = await session.api.post('/jobs/${job.id}/call') as Json;
           if (result['masked'] == true) {
             if (context.mounted) showMessage(context, tr('कॉल आ रही है। फोन उठाएं।', 'We are calling you now. Please pick up.'));
@@ -90,7 +91,7 @@ class ContactButtons extends StatelessWidget {
             await dial(result['phone'] as String);
           }
         })),
-        const SizedBox(width: 10),
+        const SizedBox(width: 10)],
         Expanded(child: ActionButton(outlined: true, icon: Icons.chat_rounded, label: tr('संदेश', 'Message'), color: MdColors.green, action: () async => push<void>(context, ChatScreen(jobId: job.id, title: name)))),
       ]);
 }

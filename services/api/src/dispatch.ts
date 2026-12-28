@@ -115,7 +115,10 @@ export async function customers(db: Db, job: Row): Promise<string[]> {
 
 export async function accept(db: Db, attemptId: string, mechanicId: string): Promise<string> {
   const attempt = await one(db, 'select * from dispatch_attempts where id = $1 and mechanic_id = $2', [attemptId, mechanicId]);
-  if (!attempt) throw conflict('job_taken');
+  // Someone who refused or dropped the job cannot take it back.
+  if (!attempt || attempt.response === 'rejected') throw conflict('job_taken');
+  // A weak network can repeat an accept that already worked.
+  if (await one(db, 'select 1 from jobs where id = $1 and mechanic_id = $2', [attempt.job_id, mechanicId])) return attempt.job_id;
   await assign(db, attempt.job_id, mechanicId, attempt.distance_m, attempt.eta_minutes, ['matching'], mechanicId);
   return attempt.job_id;
 }

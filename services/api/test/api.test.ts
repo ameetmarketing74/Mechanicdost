@@ -136,8 +136,11 @@ describe('dispatch', () => {
   it('finds someone else when the mechanic drops the job, and never asks them again', async () => {
     const { m, c, id } = await accepted();
     const second = await mechanic(admin);
+    const { id: attempt } = (await one(pool, 'select id from dispatch_attempts where job_id = $1 and mechanic_id = $2', [id, m.id]))!;
+    expect((await m.ok('POST', `/mechanic/alerts/${attempt}/accept`)).jobId).toBe(id); // a repeated accept is harmless
     await m.ok('POST', `/jobs/${id}/cancel`, { reason: 'Bike broke down' });
     await tick();
+    expect((await m.raw('POST', `/mechanic/alerts/${attempt}/accept`)).status).toBe(409);
     expect(await m.ok('GET', '/mechanic/alerts')).toHaveLength(0);
     expect(await second.ok('GET', '/mechanic/alerts')).toHaveLength(1);
     expect((await m.raw('GET', `/jobs/${id}`)).status).toBe(404);
@@ -162,6 +165,22 @@ describe('driver safety nets', () => {
     const [a, b] = [await c.ok('POST', '/jobs', body), await c.ok('POST', '/jobs', body)];
     expect(a.id).toBe(b.id);
     expect((await c.raw('POST', '/jobs', sos(vehicle.id))).body.error).toBe('vehicle_has_open_job');
+  });
+  it('shares phone numbers only while the job is open', async () => {
+    const { m, c, id } = await completed();
+    expect((await m.ok('POST', `/jobs/${id}/call`)).phone).toBe(c.phone);
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    expect((await m.raw('POST', `/jobs/${id}/call`)).body.error).toBe('nobody_to_call');
+    expect(JSON.stringify(await m.ok('GET', `/jobs/${id}`))).not.toContain(c.phone);
+    expect(JSON.stringify(await c.ok('GET', `/jobs/${id}`))).not.toContain(m.phone);
+    expect((await admin.ok('GET', `/jobs/${id}`)).driver.phone).toBe(c.phone);
+  });
+  it('accepts only files the sender added to this job', async () => {
+    const { m, c, id } = await arrived();
+    const theirs = await photo(c, 'fault_photo', id);
+    expect((await m.raw('POST', `/jobs/${id}/messages`, { mediaId: theirs })).body.error).toBe('wrong_file');
+    expect((await m.raw('POST', `/jobs/${id}/estimate`, { labourPaise: 100, parts: [{ name: 'Tube', quantity: 1, unitPaise: 100, photoId: theirs }] })).body.error).toBe('wrong_file');
+    await c.ok('POST', `/jobs/${id}/messages`, { mediaId: theirs });
   });
   it('hides jobs, photos and documents from strangers', async () => {
     const { m, c, id } = await accepted();

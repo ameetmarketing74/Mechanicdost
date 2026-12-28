@@ -19,7 +19,9 @@ class _ShellState extends State<Shell> {
   bool _wasOwner = ownerMode;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: session, builder: (context, _) => _tabs(context));
+
+  Widget _tabs(BuildContext context) {
     if (_wasOwner != ownerMode) {
       _wasOwner = ownerMode;
       _index = 0;

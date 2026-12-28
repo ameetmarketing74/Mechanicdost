@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -67,21 +66,8 @@ class _JobView {
     SharePlus.instance.share(ShareParams(text: tr('मेरे ट्रक ${plate(job.vehicle['registration'] as String)} की लाइव जानकारी: $link', 'Live status of my truck ${plate(job.vehicle['registration'] as String)}: $link')));
   }
 
-  Widget _mapPage(BuildContext context, {required Widget map, required Widget sheet, required double sheetSize}) => Scaffold(
-        body: Stack(children: [
-          Positioned.fill(bottom: MediaQuery.sizeOf(context).height * (sheetSize - .04), child: map),
-          SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 16, 12, 0), child: Row(children: [
-            _RoundButton(icon: Icons.arrow_back_rounded, label: tr('वापस', 'Back'), onTap: () => Navigator.pop(context)), const Spacer(),
-            _RoundButton(icon: Icons.share_rounded, label: tr('शेयर करें', 'Share'), onTap: share), const SizedBox(width: 10),
-            _RoundButton(icon: Icons.emergency_rounded, label: '112', color: MdColors.red, onTap: () => dial('112')),
-          ]))),
-          Align(alignment: Alignment.bottomCenter, child: Container(
-            height: MediaQuery.sizeOf(context).height * sheetSize, width: double.infinity,
-            decoration: const BoxDecoration(color: MdColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24)), boxShadow: [BoxShadow(color: Color(0x1F000000), blurRadius: 16)]),
-            clipBehavior: Clip.antiAlias, child: sheet,
-          )),
-        ]),
-      );
+  Widget _mapPage(BuildContext context, {required Widget map, required Widget sheet, required double sheetSize}) =>
+      MapSheetPage(map: map, sheet: sheet, sheetSize: sheetSize, actions: [RoundButton(icon: Icons.share_rounded, label: tr('शेयर करें', 'Share'), onTap: share)]);
 
   Widget searching(BuildContext context) {
     final radius = (job.data['radius_km'] as num).toDouble();
@@ -311,7 +297,7 @@ class _JobView {
   Widget _headline(BuildContext context) {
     final (text, icon) = switch (job.status) {
       'arrived' => (tr('मैकेनिक ट्रक पर है और खराबी देख रहा है।', 'The mechanic is at the truck, checking the fault.'), Icons.search_rounded),
-      'estimate_sent' => (tr('मंज़ूरी के बाद ही काम शुरू होगा।', 'Work starts only after approval.'), Icons.request_quote_rounded),
+      'estimate_sent' => (tr('मंज़ूरी के बाद ही काम शुरू होगा।', 'Work starts only after approval.'), Icons.receipt_long_rounded),
       'estimate_approved' => (tr('मैकेनिक काम शुरू करने वाला है।', 'The mechanic is about to start.'), Icons.thumb_up_rounded),
       'repairing' => (tr('ट्रक की मरम्मत चल रही है।', 'Your truck is being repaired.'), Icons.build_rounded),
       'work_done' => (tr('ट्रक चालू करके देखें, फिर पुष्टि करें।', 'Start the truck and check it, then confirm.'), Icons.fact_check_rounded),
@@ -328,16 +314,6 @@ class _JobView {
       ])),
     ]));
   }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.label, required this.onTap, this.color = MdColors.ink});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Material(color: Colors.white, shape: const CircleBorder(), elevation: 3, shadowColor: Colors.black38, child: IconButton(tooltip: label, iconSize: 24, padding: const EdgeInsets.all(12), onPressed: onTap, icon: Icon(icon, color: color)));
 }
 
 class _Elapsed extends StatefulWidget {
@@ -383,51 +359,6 @@ class _Progress extends StatelessWidget {
   }
 }
 
-class Timeline extends StatelessWidget {
-  const Timeline(this.job, {super.key});
-  final Job job;
-  @override
-  Widget build(BuildContext context) {
-    final events = [
-      for (final e in job.list('events'))
-        if (_label(e['type'] as String) case final String label) (label, parseTime(e['created_at'])!),
-    ];
-    return Panel(child: Column(children: [
-      for (final (i, (label, at)) in events.indexed) IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Column(children: [
-          Container(margin: const EdgeInsets.only(top: 6), width: 11, height: 11, decoration: BoxDecoration(color: i == events.length - 1 ? MdColors.marigold : MdColors.green, shape: BoxShape.circle)),
-          if (i < events.length - 1) Expanded(child: Container(width: 2, color: MdColors.line)),
-        ]),
-        const SizedBox(width: 14),
-        Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(label, style: textOf(context).bodyMedium))),
-        Text(clock(at), style: textOf(context).bodySmall),
-      ])),
-    ]));
-  }
-
-  String? _label(String type) => switch (type) {
-        'created' => tr('मदद मांगी', 'Help requested'),
-        'accepted' => tr('मैकेनिक मिला', 'Mechanic found'),
-        'en_route' => tr('मैकेनिक निकला', 'Mechanic set off'),
-        'late' => tr('मैकेनिक को देरी', 'Mechanic running late'),
-        'search_restarted' => tr('फिर से खोज शुरू', 'Search started again'),
-        'no_supply' => tr('मैकेनिक नहीं मिला', 'No mechanic found'),
-        'arrived' => tr('मैकेनिक पहुंचा', 'Mechanic arrived'),
-        'estimate_sent' => tr('अनुमान आया', 'Estimate received'),
-        'estimate_approved' => tr('अनुमान मंज़ूर', 'Estimate approved'),
-        'estimate_rejected' => tr('अनुमान नामंज़ूर', 'Estimate rejected'),
-        'repairing' => tr('मरम्मत शुरू', 'Repair started'),
-        'work_done' => tr('मरम्मत पूरी', 'Repair finished'),
-        'completed' => tr('काम की पुष्टि', 'Work confirmed'),
-        'payment_sent' => tr('भुगतान किया', 'Payment sent'),
-        'payment_received' => tr('भुगतान मिला', 'Payment received'),
-        'cancelled' => tr('रद्द हुआ', 'Cancelled'),
-        'tow_required' => tr('टो चुना', 'Tow chosen'),
-        'dispute_opened' => tr('शिकायत दर्ज', 'Complaint made'),
-        _ => null,
-      };
-}
-
 /// The customer pays the mechanic directly, then both sides confirm.
 class PayScreen extends StatelessWidget {
   const PayScreen(this.job, {super.key});
@@ -438,7 +369,7 @@ class PayScreen extends StatelessWidget {
     final fee = job.status == 'cancelled' ? job.payment('visit_fee') : null;
     final amount = (fee?['amount_paise'] ?? job.estimate!['total_paise']) as int;
     final upi = job.mechanic?['upi_id'] as String?;
-    final link = upi == null ? null : Uri(scheme: 'upi', host: 'pay', queryParameters: {'pa': upi, 'pn': '${job.mechanic!['name']}', 'am': (amount / 100).toStringAsFixed(2), 'cu': 'INR', 'tn': 'MechanicDost ${job.number}'});
+    final link = upi == null ? null : upiLink(job, amount);
     final sent = (fee ?? job.payment('job'))?['payer_confirmed_at'] != null;
     Future<void> pay(String method) async {
       await session.api.post('/jobs/${job.id}/pay', {'method': method});
@@ -458,9 +389,7 @@ class PayScreen extends StatelessWidget {
         if (sent) Notice(tr('मैकेनिक की पुष्टि का इंतज़ार है।', 'Waiting for the mechanic to confirm.'), title: tr('भुगतान दर्ज हो गया', 'Payment recorded'), icon: Icons.check_circle_rounded)
         else if (link != null) ...[
           Panel(child: Column(children: [
-            QrImageView(data: link.toString(), size: 210, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: MdColors.ink), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: MdColors.ink)),
-            Text('${job.mechanic!['name']}', style: textOf(context).titleMedium),
-            Text(upi!, style: textOf(context).bodySmall),
+            UpiQr(job: job, amount: amount),
             const SizedBox(height: 14),
             FilledButton.icon(onPressed: () async {
               final opened = await launchUrl(link, mode: LaunchMode.externalApplication).catchError((_) => false);

@@ -13,7 +13,7 @@ export async function mechanicRoutes(app: FastifyInstance) {
   app.get('/mechanic/profile', async (request) => {
     const user = await currentUser(request, 'mechanic');
     const profile = await one(pool,
-      `select m.*, st_y(base::geometry) as base_lat, st_x(base::geometry) as base_lng, u.name, u.phone,
+      `select m.*, m.skills::text[] as skills, to_char(m.holiday_until, 'YYYY-MM-DD') as holiday_until, st_y(base::geometry) as base_lat, st_x(base::geometry) as base_lng, u.name, u.phone,
          (select coalesce(sum(amount_paise), 0) from commission_ledger where mechanic_id = m.user_id) as due_paise
        from mechanic_profiles m join users u on u.id = m.user_id where m.user_id = $1`, [user.id]);
     const documents = await many(pool,
@@ -27,7 +27,7 @@ export async function mechanicRoutes(app: FastifyInstance) {
     const b = z.object({
       name: s.text(80), garageName: s.text(100), photoId: s.id, vehicleNumber: s.registration,
       base: z.object(s.point), radiusKm: z.number().int().min(1).max(50), skills: z.array(s.fault).min(1),
-      brands: z.array(s.text(40)).max(20), nightAvailable: z.boolean(),
+      brands: z.array(s.text(40)).max(20), tools: z.array(s.text(40)).max(30), nightAvailable: z.boolean(),
       shiftStart: time.nullable(), shiftEnd: time.nullable(), upiId: z.string().regex(/^[\w.-]{2,256}@[a-zA-Z]{2,64}$/),
     }).partial().parse(request.body);
     await tx(async (db) => {
@@ -38,9 +38,9 @@ export async function mechanicRoutes(app: FastifyInstance) {
            vehicle_number = coalesce($4, vehicle_number),
            base = case when $5::float8 is null then base else st_point($6, $5, 4326)::geography end,
            radius_km = coalesce($7, radius_km), skills = coalesce($8::fault[], skills), brands = coalesce($9, brands),
-           night_available = coalesce($10, night_available), upi_id = coalesce($11, upi_id) where user_id = $1`,
+           night_available = coalesce($10, night_available), upi_id = coalesce($11, upi_id), tools = coalesce($12, tools) where user_id = $1`,
         [user.id, b.garageName ?? null, b.photoId ?? null, b.vehicleNumber ?? null, b.base?.lat ?? null, b.base?.lng ?? null,
-          b.radiusKm ?? null, b.skills ?? null, b.brands ?? null, b.nightAvailable ?? null, b.upiId ?? null]);
+          b.radiusKm ?? null, b.skills ?? null, b.brands ?? null, b.nightAvailable ?? null, b.upiId ?? null, b.tools ?? null]);
       if (b.shiftStart !== undefined && b.shiftEnd !== undefined) {
         await db.query('update mechanic_profiles set shift_start = $2, shift_end = $3 where user_id = $1', [user.id, b.shiftStart, b.shiftEnd]);
       }
@@ -61,14 +61,15 @@ export async function mechanicRoutes(app: FastifyInstance) {
 
   app.post('/mechanic/online', async (request) => {
     const user = await currentUser(request, 'mechanic');
-    const { online } = z.object({ online: z.boolean() }).parse(request.body);
+    // A holiday is a planned time offline. Going online again ends it early.
+    const { online, holidayUntil } = z.object({ online: z.boolean(), holidayUntil: z.iso.date().optional() }).parse(request.body);
     if (online) {
       const p = (await one(pool, 'select * from mechanic_profiles where user_id = $1', [user.id]))!;
       if (p.suspended_at) throw invalid('suspended');
       if (p.id_check !== 'approved') throw invalid('id_not_approved');
-      if (!p.base || p.skills.length === 0) throw invalid('profile_incomplete');
+      if (!p.base || p.skills === '{}') throw invalid('profile_incomplete');
     }
-    await pool.query('update mechanic_profiles set online = $2, missed_alerts = 0 where user_id = $1', [user.id, online]);
+    await pool.query('update mechanic_profiles set online = $2, missed_alerts = 0, holiday_until = $3 where user_id = $1', [user.id, online, online ? null : holidayUntil ?? null]);
     return { online };
   });
 

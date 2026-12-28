@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'art.dart';
 import 'chat.dart';
@@ -189,4 +190,101 @@ class _DisputeScreenState extends State<DisputeScreen> {
           ]),
         ],
       );
+}
+
+/// What has happened on the job so far, in plain words.
+class Timeline extends StatelessWidget {
+  const Timeline(this.job, {super.key});
+  final Job job;
+  @override
+  Widget build(BuildContext context) {
+    final events = [
+      for (final e in job.list('events'))
+        if (_label(e['type'] as String) case final String label) (label, parseTime(e['created_at'])!),
+    ];
+    return Panel(child: Column(children: [
+      for (final (i, (label, at)) in events.indexed) IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Column(children: [
+          Container(margin: const EdgeInsets.only(top: 6), width: 11, height: 11, decoration: BoxDecoration(color: i == events.length - 1 ? MdColors.marigold : MdColors.green, shape: BoxShape.circle)),
+          if (i < events.length - 1) Expanded(child: Container(width: 2, color: MdColors.line)),
+        ]),
+        const SizedBox(width: 14),
+        Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(label, style: textOf(context).bodyMedium))),
+        Text(clock(at), style: textOf(context).bodySmall),
+      ])),
+    ]));
+  }
+
+  String? _label(String type) => switch (type) {
+        'created' => tr('मदद मांगी', 'Help requested'),
+        'accepted' => tr('मैकेनिक मिला', 'Mechanic found'),
+        'en_route' => tr('मैकेनिक निकला', 'Mechanic set off'),
+        'late' => tr('मैकेनिक को देरी', 'Mechanic running late'),
+        'search_restarted' => tr('फिर से खोज शुरू', 'Search started again'),
+        'no_supply' => tr('मैकेनिक नहीं मिला', 'No mechanic found'),
+        'arrived' => tr('मैकेनिक पहुंचा', 'Mechanic arrived'),
+        'estimate_sent' => tr('अनुमान आया', 'Estimate received'),
+        'estimate_approved' => tr('अनुमान मंज़ूर', 'Estimate approved'),
+        'estimate_rejected' => tr('अनुमान नामंज़ूर', 'Estimate rejected'),
+        'repairing' => tr('मरम्मत शुरू', 'Repair started'),
+        'work_done' => tr('मरम्मत पूरी', 'Repair finished'),
+        'completed' => tr('काम की पुष्टि', 'Work confirmed'),
+        'payment_sent' => tr('भुगतान किया', 'Payment sent'),
+        'payment_received' => tr('भुगतान मिला', 'Payment received'),
+        'cancelled' => tr('रद्द हुआ', 'Cancelled'),
+        'tow_required' => tr('टो चुना', 'Tow chosen'),
+        'dispute_opened' => tr('शिकायत दर्ज', 'Complaint made'),
+        _ => null,
+      };
+}
+
+class RoundButton extends StatelessWidget {
+  const RoundButton({super.key, required this.icon, required this.label, required this.onTap, this.color = MdColors.ink});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Material(color: Colors.white, shape: const CircleBorder(), elevation: 3, shadowColor: Colors.black38, child: IconButton(tooltip: label, iconSize: 24, padding: const EdgeInsets.all(12), onPressed: onTap, icon: Icon(icon, color: color)));
+}
+
+/// Full-screen map with a rounded sheet over its lower part.
+class MapSheetPage extends StatelessWidget {
+  const MapSheetPage({super.key, required this.map, required this.sheet, required this.sheetSize, this.actions = const []});
+  final Widget map, sheet;
+  final double sheetSize;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Stack(children: [
+          Positioned.fill(bottom: MediaQuery.sizeOf(context).height * (sheetSize - .04), child: map),
+          SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(12, 16, 12, 0), child: Row(children: [
+            RoundButton(icon: Icons.arrow_back_rounded, label: tr('वापस', 'Back'), onTap: () => Navigator.pop(context)), const Spacer(),
+            for (final a in actions) ...[a, const SizedBox(width: 10)],
+            RoundButton(icon: Icons.emergency_rounded, label: '112', color: MdColors.red, onTap: () => dial('112')),
+          ]))),
+          Align(alignment: Alignment.bottomCenter, child: Container(
+            height: MediaQuery.sizeOf(context).height * sheetSize, width: double.infinity,
+            decoration: const BoxDecoration(color: MdColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24)), boxShadow: [BoxShadow(color: Color(0x1F000000), blurRadius: 16)]),
+            clipBehavior: Clip.antiAlias, child: sheet,
+          )),
+        ]),
+      );
+}
+
+/// Opens or encodes a UPI payment straight to the mechanic.
+Uri upiLink(Job job, int amount) => Uri(scheme: 'upi', host: 'pay', queryParameters: {
+      'pa': job.mechanic!['upi_id'] as String, 'pn': '${job.mechanic!['name']}', 'am': (amount / 100).toStringAsFixed(2), 'cu': 'INR', 'tn': 'MechanicDost ${job.number}',
+    });
+
+class UpiQr extends StatelessWidget {
+  const UpiQr({super.key, required this.job, required this.amount});
+  final Job job;
+  final int amount;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        QrImageView(data: upiLink(job, amount).toString(), size: 210, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: MdColors.ink), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: MdColors.ink)),
+        Text('${job.mechanic!['name']}', style: textOf(context).titleMedium),
+        Text(job.mechanic!['upi_id'] as String, style: textOf(context).bodySmall),
+      ]);
 }

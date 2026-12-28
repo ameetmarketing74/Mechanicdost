@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { deflateSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { housekeeping, tick } from './background.ts';
 import { buildApp } from './app.ts';
 import { pool } from './db.ts';
@@ -17,24 +17,8 @@ const MECHANICS = [
   ['Aslam Ansari', 'Ansari Brake Service', 27.10, 75.90, ['brake', 'clutch'], false],
 ] as const;
 
-/** A small plain PNG, so the demo has valid pictures without shipping photos. */
-function png(r: number, g: number, b: number, size = 240) {
-  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-  const crc = (buf: Buffer) => { let c = 0xffffffff; for (const x of buf) c = crcTable[(c ^ x) & 255]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc(body), body.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13); header.writeUInt32BE(size, 0); header.writeUInt32BE(size, 4); header[8] = 8; header[9] = 2;
-  const rows = Buffer.alloc(size * (size * 3 + 1));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const i = y * (size * 3 + 1) + 1 + x * 3, shade = 1 - (x + y) / size / 5;
-    rows[i] = r * shade; rows[i + 1] = g * shade; rows[i + 2] = b * shade;
-  }
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
-}
+/** Drawn pictures from services/api/demo. */
+const picture = (name: string) => readFileSync(new URL(`../demo/${name}.jpg`, import.meta.url));
 
 export async function seedDemo() {
   const app = await buildApp();
@@ -50,8 +34,8 @@ export async function seedDemo() {
     await call('')('POST', '/auth/otp', { phone });
     return call((await call('')('POST', '/auth/verify', { phone, code: '123456', app: as })).token);
   }
-  const photo = async (api: Api, kind: string, jobId?: string) =>
-    (await api('POST', `/media?kind=${kind}${jobId ? `&jobId=${jobId}` : ''}`, png(90 + Math.random() * 80, 110, 100), 'image/png')).id;
+  const photo = async (api: Api, kind: string, jobId?: string, name = kind) =>
+    (await api('POST', `/media?kind=${kind}${jobId ? `&jobId=${jobId}` : ''}`, picture(name), 'image/jpeg')).id;
 
   await pool.query(`update settings set helpline = '1800-000-0000', night_start = '00:00', night_end = '00:00'`);
   const admin = await signIn('+919000000000', 'admin');
@@ -61,7 +45,8 @@ export async function seedDemo() {
   const mechanics: Api[] = [];
   for (const [i, [name, garageName, lat, lng, skills, nightAvailable]] of MECHANICS.entries()) {
     const m = await signIn(`+91980000001${i}`, 'mechanic');
-    await m('PATCH', '/mechanic/profile', { name, garageName, base: { lat, lng }, radiusKm: 40, skills, brands: ['Tata', 'Ashok Leyland'], nightAvailable, upiId: `demo${i}@upi`, vehicleNumber: `HR36B${1200 + i}` });
+    await m('POST', '/me/consent', { version: '1', granted: true });
+    await m('PATCH', '/mechanic/profile', { name, garageName, base: { lat, lng }, radiusKm: 40, skills, brands: ['Tata', 'Ashok Leyland'], nightAvailable, upiId: `demo${i}@upi`, ...(i < 5 && { photoId: await photo(m, 'profile', undefined, `face${i}`) }), tools: ['jack_20t', 'work_light'], vehicleNumber: `HR36B${1200 + i}` });
     for (const kind of ['driving_licence', 'address_proof']) await m('POST', '/mechanic/documents', { kind, mediaId: await photo(m, 'kyc') });
     if (i < 5) {
       for (const d of await admin('GET', '/admin/documents')) await admin('POST', `/admin/documents/${d.id}`, { approve: true });
@@ -110,13 +95,15 @@ export async function seedDemo() {
     await m('POST', `/jobs/${jobId}/travel`);
     await m('POST', `/jobs/${jobId}/arrive`, { code: (await d('GET', `/jobs/${jobId}`)).arrival_code });
     if (until === 'arrived') return;
-    await photo(m, 'before', jobId);
+    const { fault } = await d('GET', `/jobs/${jobId}`);
+    const look = fault === 'tyre' || fault === 'brake' ? 'tyre' : 'engine';
+    await photo(m, 'before', jobId, `${look}_before`);
     await m('POST', `/jobs/${jobId}/estimate`, { labourPaise: labour * 100, parts: part ? [{ name: part[0], quantity: 1, unitPaise: part[1] * 100, photoId: await photo(m, 'part', jobId), billId: await photo(m, 'part_bill', jobId) }] : [], note: 'Checked on site' });
     if (until === 'estimate') return;
     await owner('POST', `/jobs/${jobId}/estimate/approve`);
     await m('POST', `/jobs/${jobId}/repair`);
     if (until === 'repair') return;
-    await photo(m, 'after', jobId);
+    await photo(m, 'after', jobId, `${look}_after`);
     await m('POST', `/jobs/${jobId}/finish`);
     await d('POST', `/jobs/${jobId}/confirm`);
     if (until === 'done') return;
@@ -141,6 +128,7 @@ export async function seedDemo() {
     await pool.query(`update jobs set created_at = now() - make_interval(secs => $2), accepted_at = now() - make_interval(secs => $2 - 120),
         arrived_at = now() - make_interval(secs => $2 - $3 * 60), completed_at = now() - make_interval(secs => $2 - $3 * 60 - 4000), night = $4 where id = $1`, [id, days * 86400, wait, i % 2 === 0]);
     await pool.query('update invoices set issued_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
+    await pool.query('update commission_ledger set created_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
     await pool.query('update payments set mechanic_confirmed_at = (select completed_at from jobs where id = $1), created_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
   }
   const [disputed] = await drivers[3]!('GET', '/jobs');

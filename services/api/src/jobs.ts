@@ -91,7 +91,7 @@ export async function createJob(db: Db, user: User, input: NewJob): Promise<Row>
 
 /** Everything a client needs to draw the job, limited to what this viewer may see. */
 export async function jobView(db: Db, job: Row, viewer: Viewer) {
-  const [vehicle, driver, mechanic, estimates, media, events, payments, ratings, dispute, invoice, position, s] = await Promise.all([
+  const [vehicle, driver, mechanic, estimates, media, events, payments, ratings, dispute, invoice, position, s, rate] = await Promise.all([
     one(db, 'select id, registration, make, model, class, bs_stage from vehicles where id = $1', [job.vehicle_id]),
     one(db, 'select id, name, phone from users where id = $1', [job.driver_id ?? job.created_by]),
     job.mechanic_id && one(db,
@@ -111,6 +111,7 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     one(db, `select st_y(location::geometry) as lat, st_x(location::geometry) as lng, created_at as at
       from location_pings where job_id = $1 order by created_at desc limit 1`, [job.id]),
     settings(db),
+    viewer === 'mechanic' && one(db, 'select r.labour_min_paise, r.labour_max_paise from rate_cards r join vehicles v on v.class = r.class where v.id = $1 and r.fault = $2', [job.vehicle_id, job.fault]),
   ]);
   const customer = viewer === 'driver' || viewer === 'owner' || viewer === 'staff';
   const { client_key, arrival_code, location, share_token, risk_flags, caller_phone, ...rest } = job;
@@ -122,6 +123,9 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     ...(customer && { arrival_code, share_token }),
     ...(viewer === 'staff' && { risk_flags, caller_phone }),
     cancel_fee_paise: cancelFee(job, s),
+    visit_fee_paise: visitFee(s, job.distance_m ?? 0),
+    night_fee_paise: job.night ? s.night_fee_paise : 0,
+    ...rate,
     vehicle, driver, mechanic: mechanic || null,
     estimate: estimates[0] ?? null,
     estimates,

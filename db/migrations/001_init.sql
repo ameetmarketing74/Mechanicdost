@@ -75,6 +75,8 @@ create table mechanic_profiles (
   skills fault[] not null default '{}',
   brands text[] not null default '{}',
   night_available boolean not null default false,
+  tools text[] not null default '{}',
+  holiday_until date,
   shift_start time,
   shift_end time,
   online boolean not null default false,

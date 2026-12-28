@@ -170,9 +170,9 @@ class DetailRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(label, style: strong ? textOf(context).titleMedium : textOf(context).bodyMedium?.copyWith(color: MdColors.muted))),
+          Expanded(flex: 3, child: Text(label, style: strong ? textOf(context).titleMedium : textOf(context).bodyMedium?.copyWith(color: MdColors.muted))),
           const SizedBox(width: 16),
-          Flexible(child: Text(value, textAlign: TextAlign.end, style: strong ? textOf(context).titleMedium?.copyWith(fontSize: 19) : textOf(context).bodyMedium?.copyWith(fontWeight: FontWeight.w500))),
+          Expanded(flex: 2, child: Text(value, textAlign: TextAlign.end, style: strong ? textOf(context).titleMedium?.copyWith(fontSize: 19) : textOf(context).bodyMedium?.copyWith(fontWeight: FontWeight.w500))),
         ]),
       );
 }

@@ -159,16 +159,18 @@ class _ScenePainter extends CustomPainter {
   const _ScenePainter();
   @override
   void paint(Canvas c, Size size) {
-    final k = size.height / 180, w = size.width / k;
+    // The whole truck always fits: on tall areas the sky grows instead of the truck.
+    final k = min(size.height / 180, size.width / 236), w = size.width / k, sky = size.height / k - 180;
     c.save();
     c.clipRect(Offset.zero & size);
     c.scale(k);
-    c.drawRect(Rect.fromLTWH(0, 0, w, 180), _fill(const Color(0xFF07573A)));
+    c.drawRect(Rect.fromLTWH(0, 0, w, 181 + sky), _fill(const Color(0xFF07573A)));
     final random = Random(7);
     for (var i = 0; i < 34; i++) {
-      c.drawCircle(Offset(random.nextDouble() * w, random.nextDouble() * 78), .6 + random.nextDouble() * .9, _fill(Colors.white.withValues(alpha: .55)));
+      c.drawCircle(Offset(random.nextDouble() * w, random.nextDouble() * (78 + sky)), .6 + random.nextDouble() * .9, _fill(Colors.white.withValues(alpha: .55)));
     }
-    c.drawCircle(Offset(w * .82, 36), 15, _fill(const Color(0xFFFFE3A6)));
+    c.drawCircle(Offset(w * .82, 36 + sky * .6), 15, _fill(const Color(0xFFFFE3A6)));
+    c.translate(0, sky);
     c.drawPath(Path()..moveTo(0, 122)..quadraticBezierTo(w * .22, 72, w * .48, 112)..quadraticBezierTo(w * .75, 78, w, 108)..lineTo(w, 180)..lineTo(0, 180)..close(), _fill(const Color(0xFF064A31)));
     c.drawRect(Rect.fromLTWH(0, 138, w, 42), _fill(const Color(0xFF1C2B25)));
     c.drawRect(Rect.fromLTWH(0, 138, w, 2), _fill(const Color(0xFF6C7D75)));

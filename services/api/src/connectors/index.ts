@@ -68,6 +68,22 @@ const diskStorage: StorageConnector = {
   get: (key) => readFile(join(config.uploadDir, key)),
 };
 
+/** A private bucket in Supabase. Only this server's secret key can read it; the apps get files through our API. */
+export function supabaseStorage({ url, key, bucket }: { url: string; key: string; bucket: string }): StorageConnector {
+  const call = async (method: string, name: string, extra: RequestInit = {}) => {
+    const response = await fetch(`${url}/storage/v1/object/${bucket}/${encodeURIComponent(name)}`, {
+      method, signal: AbortSignal.timeout(20_000), ...extra,
+      headers: { apikey: key, authorization: `Bearer ${key}`, ...extra.headers as Record<string, string> },
+    });
+    if (!response.ok) throw new Error(`storage ${method} ${response.status}`);
+    return response;
+  };
+  return {
+    async put(name, bytes, contentType) { await call('POST', name, { body: new Uint8Array(bytes), headers: { 'content-type': contentType } }); },
+    get: async (name) => Buffer.from(await (await call('GET', name)).arrayBuffer()),
+  };
+}
+
 // Google Maps and Firebase, active as soon as their keys are set -------------------
 
 const googleMaps: MapsConnector = {
@@ -173,7 +189,7 @@ export const connectors: {
   voice: logVoice,
   push: config.serviceAccount ? firebasePush(config.serviceAccount) : logPush,
   maps: config.googleMapsKey ? googleMaps : approximateMaps,
-  storage: diskStorage,
+  storage: config.supabaseStorage ? supabaseStorage(config.supabaseStorage) : diskStorage,
   gateway: config.cashfree ? cashfree(config.cashfree.appId, config.cashfree.secret, config.cashfree.mode) : config.production ? undefined : testGateway(),
   accounts: config.serviceAccount && firebaseAccounts(config.serviceAccount),
 };
@@ -181,6 +197,7 @@ export const connectors: {
 /** People must be able to sign in, and login codes must reach real phones. */
 export function assertProductionReady() {
   if (!config.production) return;
+  if (config.serverless && !config.supabaseStorage) throw new Error('Photos would be lost here: set SUPABASE_URL and SUPABASE_SECRET_KEY');
   if (config.smsLogin && connectors.sms === logSms) throw new Error('SMS_LOGIN is on, but no SMS provider is connected');
   if (!config.smsLogin && !config.firebaseProjectId) throw new Error('Nobody can sign in: set FIREBASE_PROJECT_ID, or connect an SMS provider and set SMS_LOGIN=on');
 }

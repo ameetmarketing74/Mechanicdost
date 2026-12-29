@@ -6,6 +6,7 @@ import { config } from './config.ts';
 import { pool } from './db.ts';
 import { AppError } from './errors.ts';
 import { accountRoutes } from './routes/account.ts';
+import { backgroundRoutes } from './routes/background.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { fleetRoutes } from './routes/fleet.ts';
 import { jobRoutes } from './routes/jobs.ts';
@@ -34,5 +35,7 @@ export async function buildApp() {
   await app.register(async (v1) => {
     for (const routes of [accountRoutes, jobRoutes, fleetRoutes, mechanicRoutes, truckRoutes, publicRoutes, adminRoutes, recordRoutes, paymentRoutes]) await v1.register(routes);
   }, { prefix: '/v1' });
+  // On an ordinary server the worker does this job by itself.
+  if (config.serverless) await app.register(backgroundRoutes, { prefix: '/internal' });
   return app;
 }

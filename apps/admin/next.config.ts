@@ -6,7 +6,7 @@ const security = [
   { key: 'Referrer-Policy', value: 'same-origin' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];
 const config: NextConfig = {
-  output: 'standalone', transpilePackages: ['@md/web'], poweredByHeader: false,
+  ...(!process.env.VERCEL && { output: 'standalone' as const }), transpilePackages: ['@md/web'], poweredByHeader: false,
   outputFileTracingRoot: join(import.meta.dirname, '../..'), turbopack: { root: join(import.meta.dirname, '../..') },
   headers: async () => [{ source: '/(.*)', headers: security }],
 };

@@ -78,7 +78,7 @@ class _AlertScreenState extends State<AlertScreen> {
     Widget fact(IconData icon, String text) => Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(children: [
       Icon(icon, color: MdColors.marigold, size: 24), const SizedBox(width: 14), Expanded(child: Text(text, style: textOf(context).titleMedium?.copyWith(color: white))),
     ]));
-    return PopScope(canPop: false, child: Scaffold(
+    return PopScope(canPop: false, child: LightStatusBar(child: Scaffold(
       backgroundColor: MdColors.greenDark,
       body: SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: ListView(children: [
@@ -130,7 +130,7 @@ class _AlertScreenState extends State<AlertScreen> {
         })),
         TextButton(onPressed: _reject, style: TextButton.styleFrom(foregroundColor: white, minimumSize: const Size.fromHeight(50)), child: Text(tr('अभी नहीं', 'Not this one'))),
       ]))),
-    ));
+    )));
   }
 }
 

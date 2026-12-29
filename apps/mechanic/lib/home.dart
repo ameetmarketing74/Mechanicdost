@@ -31,7 +31,7 @@ class HomeScreen extends StatelessWidget {
     final open = jobs.where(activeJob).toList();
     const white = Colors.white;
     return Scaffold(body: RefreshIndicator(onRefresh: refresh, child: ListView(padding: EdgeInsets.zero, children: [
-      AnimatedContainer(
+      LightStatusBar(child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         decoration: BoxDecoration(color: online ? MdColors.greenDark : const Color(0xFF26352F), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28))),
         child: SafeArea(bottom: false, child: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 24), child: Column(children: [
@@ -53,7 +53,7 @@ class HomeScreen extends StatelessWidget {
             textAlign: TextAlign.center, style: textOf(context).bodyLarge?.copyWith(color: Colors.white.withValues(alpha: .85)),
           ),
         ]))),
-      ),
+      )),
       Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final j in open) Padding(padding: const EdgeInsets.only(bottom: 12), child: Panel(color: MdColors.marigoldSoft, border: false, onTap: () => push<void>(context, JobScreen(j['id'] as String)).then((_) => refresh()), child: Row(children: [
           FaultArt(j['fault'] as String, size: 52), const SizedBox(width: 14),

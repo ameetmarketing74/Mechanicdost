@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
@@ -152,7 +153,7 @@ class HighwayScene extends StatelessWidget {
   const HighwayScene({super.key, this.height = 180});
   final double height;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(child: SizedBox(height: height, width: double.infinity, child: const CustomPaint(painter: _ScenePainter())));
+  Widget build(BuildContext context) => LightStatusBar(child: ExcludeSemantics(child: SizedBox(height: height, width: double.infinity, child: const CustomPaint(painter: _ScenePainter()))));
 }
 
 class _ScenePainter extends CustomPainter {
@@ -204,4 +205,13 @@ class _ScenePainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(_ScenePainter old) => false;
+}
+
+/// White clock and battery icons, for screens that are dark behind the status bar.
+class LightStatusBar extends StatelessWidget {
+  const LightStatusBar({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent), child: child);
 }

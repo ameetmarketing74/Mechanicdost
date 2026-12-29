@@ -118,7 +118,8 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     many(db,
       `select e.*, coalesce((select json_agg(p order by p.name) from estimate_parts p where p.estimate_id = e.id), '[]') as parts
        from estimates e where e.job_id = $1 order by version desc`, [job.id]),
-    many(db, 'select id, kind, content_type, created_at from media where job_id = $1 order by created_at', [job.id]),
+    many(db, `select id, kind, content_type, created_at from media where job_id = $1
+      and not (kind = 'voice_note' and exists (select 1 from messages m where m.media_id = media.id)) order by created_at`, [job.id]),
     many(db, `select e.type, e.data, e.created_at, u.name as actor from job_events e left join users u on u.id = e.actor_id
       where e.job_id = $1 order by e.id`, [job.id]),
     many(db, 'select * from payments where job_id = $1 order by created_at', [job.id]),

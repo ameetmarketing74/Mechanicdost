@@ -188,6 +188,7 @@ export async function deleteAccount(db: Db, userId: string) {
   await db.query('delete from bill_shares where sent_by = $1 or to_user = $1', [userId]);
   await db.query('delete from vehicle_papers where vehicle_id in (select id from vehicles where created_by = $1 and fleet_id is null)', [userId]);
   await db.query('update vehicles set driver_id = null where driver_id = $1', [userId]);
+  await db.query('delete from user_blocks where blocker_id = $1 or blocked_id = $1', [userId]);
   await db.query('delete from sessions where user_id = $1', [userId]);
 }
 

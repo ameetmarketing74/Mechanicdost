@@ -56,7 +56,7 @@ export async function seedDemo() {
   const mechanics: Api[] = [];
   for (const [i, [name, garageName, lat, lng, skills, nightAvailable]] of MECHANICS.entries()) {
     const m = await signIn(`+91980000001${i}`, 'mechanic');
-    await m('POST', '/me/consent', { version: '1', granted: true });
+    await m('POST', '/me/consent', { version: '2', granted: true });
     await m('PATCH', '/mechanic/profile', { name, garageName, base: { lat, lng }, radiusKm: 40, skills, brands: ['Tata', 'Ashok Leyland'], nightAvailable, upiId: `demo${i}@upi`, ...(i < 5 && { photoId: await photo(m, 'profile', undefined, `face${i}`) }), tools: ['jack_20t', 'work_light'], vehicleNumber: `HR36B${1200 + i}` });
     for (const kind of ['driving_licence', 'address_proof']) await m('POST', '/mechanic/documents', { kind, mediaId: await photo(m, 'kyc') });
     if (i < 5) {
@@ -69,7 +69,7 @@ export async function seedDemo() {
 
   const owner = await signIn('+919811000001', 'driver');
   await owner('PATCH', '/me', { name: 'Vikram Sharma', roles: ['owner'] });
-  await owner('POST', '/me/consent', { version: '1', granted: true });
+  await owner('POST', '/me/consent', { version: '2', granted: true });
   await owner('PUT', '/fleet', { name: 'Sharma Roadlines', approvalLimitPaise: 150_000 });
   const drivers: Api[] = [];
   const trucks: any[] = [];
@@ -80,7 +80,7 @@ export async function seedDemo() {
     const phone = `+91981100001${i}`;
     const d = await signIn(phone, 'driver');
     await d('PATCH', '/me', { name, roles: ['driver'] });
-    await d('POST', '/me/consent', { version: '1', granted: true });
+    await d('POST', '/me/consent', { version: '2', granted: true });
     const { id } = await owner('POST', '/fleet/drivers', { phone, name });
     const truck = await owner('POST', '/vehicles', { registration, make, model, class: cls, bsStage: 'BS6', asOwner: true });
     await owner('PATCH', `/vehicles/${truck.id}`, { driverId: id });

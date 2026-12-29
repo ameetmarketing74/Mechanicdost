@@ -108,7 +108,7 @@ class _DocumentsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, text) = switch (profile['id_check']) {
-      'pending' => (tr('दस्तावेज़ जांच में हैं', 'Checking your documents'), tr('मंज़ूर होते ही संदेश आएगा।', 'We will message you when this is done.')),
+      'pending' => (tr('दस्तावेज़ जांच में हैं', 'Checking your documents'), tr('मंज़ूर होते ही ऐप में खबर मिलेगी।', 'We will tell you in the app when this is done.')),
       'refused' => (tr('दस्तावेज़ फिर से भेजें', 'Send your documents again'), tr('कारण देखें और नई फोटो डालें।', 'See the reason and add a new photo.')),
       _ => (tr('पहचान पत्र डालें', 'Add your ID documents'), tr('एक पहचान पत्र और एक पते का सबूत।', 'One photo ID and one address proof.')),
     };

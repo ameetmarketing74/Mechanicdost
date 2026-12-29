@@ -36,6 +36,7 @@ class ApiException implements Exception {
         'id_not_approved' => tr('दस्तावेज़ मंज़ूर होने के बाद ऑनलाइन जा सकते हैं।', 'You can go online once your documents are approved.'),
         'profile_incomplete' => tr('पहले जगह और हुनर भरें।', 'Add your location and skills first.'),
         'suspended' => tr('आपका खाता रोका गया है। हेल्पलाइन पर बात करें।', 'Your account is on hold. Call the helpline.'),
+        'chat_closed' => tr('इस काम पर अब संदेश बंद हैं। कॉल करें।', 'Messages are closed on this job. Please call instead.'),
         'dispute_open' => tr('आपकी शिकायत पर काम चल रहा है।', 'We are already working on your complaint.'),
         'open_job' => tr('पहले चालू काम पूरा करें।', 'Finish the open job first.'),
         'wrong_status' => tr('काम आगे बढ़ चुका है। स्क्रीन अपडेट हो रही है।', 'The job has moved on. Refreshing.'),

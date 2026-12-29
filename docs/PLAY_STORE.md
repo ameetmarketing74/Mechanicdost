@@ -66,6 +66,14 @@ People sign in with Google, so a test phone number does not work. Make one new G
 4. For each app, write the email and password in Play Console, App content, App access. Add in English: "Tap Continue with Google and choose this account."
 5. Keep the account working after the review, because Google checks updates too. Never put the password in this repository.
 
+## Messages between users
+
+Google's [user generated content policy](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) applies because drivers, owners and mechanics write to each other. For the content rating and any question from the review:
+
+- Users can block each other: the menu at the top of the chat, "Block this user". Undo it in Profile, Blocked people.
+- Users can report a person (same menu) or one message (the flag next to it). Reports arrive in the CRM under User reports, where staff can hide the message and close the account. Somebody has to read them every day.
+- Nobody can write before accepting the terms, which say what is not allowed. The website with `/en/terms` and `/hi/terms` must be online.
+
 ## Data safety answers (draft)
 
 Based on the code today. Check it again after SMS, calls and maps are connected, because those services can add answers. All data is sent over HTTPS once the API has its real address, and people can ask for deletion in the app and on the website.

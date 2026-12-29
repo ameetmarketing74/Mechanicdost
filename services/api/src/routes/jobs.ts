@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from 'fastify';
 import { z } from 'zod';
-import { currentUser, type User } from '../auth.ts';
+import { currentStaff, currentUser, type User } from '../auth.ts';
 import { connectors } from '../connectors/index.ts';
 import { many, one, pool, tx, type Db, type Row } from '../db.ts';
 import { restart } from '../dispatch.ts';
@@ -9,6 +9,7 @@ import { addEvent } from '../events.ts';
 import { notifyDispatchers } from '../notify.ts';
 import { makeJobBill, sendBill } from '../bills.ts';
 import * as jobs from '../jobs.ts';
+import * as safety from '../safety.ts';
 import * as s from '../schemas.ts';
 
 export const jobList = `select j.id, j.number, j.status, j.fault, j.landmark, j.created_at, j.completed_at, j.eta_minutes, j.eway_expires_at,
@@ -102,12 +103,42 @@ export async function jobRoutes(app: FastifyInstance) {
     if (!b.safe) await notifyDispatchers(db, c.job.number, `emergency reported by ${c.viewer}`);
   });
 
-  app.get('/jobs/:id/messages', async (request) => {
+  // Both apps read the chat here, without what a block or our team has hidden. The CRM reads every message below.
+  app.get('/jobs/:id/chat', async (request) => {
     const user = await currentUser(request);
+    const { job } = await jobs.loadJob(pool, s.params.parse(request.params).id, user);
+    return safety.chat(pool, job, user);
+  });
+  app.post('/jobs/:id/block', async (request) => {
+    const user = await currentUser(request);
+    const { userId } = z.object({ userId: s.id }).parse(request.body);
+    const { id } = s.params.parse(request.params);
+    await tx(async (db) => safety.block(db, (await jobs.loadJob(db, id, user)).job, user, userId));
+    return { ok: true };
+  });
+  app.post('/jobs/:id/report', { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } }, async (request) => {
+    const user = await currentUser(request);
+    const body = z.object({ userId: s.id, messageId: z.number().int().positive().optional(), reason: z.enum(safety.REASONS), note: s.text(1000).optional() }).parse(request.body);
+    const { id } = s.params.parse(request.params);
+    await tx(async (db) => safety.report(db, (await jobs.loadJob(db, id, user)).job, user, body));
+    return { ok: true };
+  });
+  app.get('/me/blocks', async (request) => {
+    const user = await currentUser(request);
+    return many(pool, `select u.id, u.name, b.created_at from user_blocks b join users u on u.id = b.blocked_id where b.blocker_id = $1 order by b.created_at desc`, [user.id]);
+  });
+  app.delete('/me/blocks/:id', async (request) => {
+    const user = await currentUser(request);
+    await pool.query('delete from user_blocks where blocker_id = $1 and blocked_id = $2', [user.id, s.params.parse(request.params).id]);
+    return { ok: true };
+  });
+
+  app.get('/jobs/:id/messages', async (request) => {
+    const user = await currentStaff(request);
     const { id } = s.params.parse(request.params);
     await jobs.loadJob(pool, id, user);
     return many(pool,
-      `select m.id, m.body, m.media_id, m.created_at, m.sender_id, u.name as sender, md.content_type
+      `select m.id, m.removed_at, m.body, m.media_id, m.created_at, m.sender_id, u.name as sender, md.content_type
        from messages m join users u on u.id = m.sender_id left join media md on md.id = m.media_id where m.job_id = $1 order by m.id`, [id]);
   });
   app.post('/jobs/:id/messages', async (request) => {
@@ -115,7 +146,8 @@ export async function jobRoutes(app: FastifyInstance) {
     const { id } = s.params.parse(request.params);
     const body = z.object({ body: s.text(1000).optional(), mediaId: s.id.optional() }).parse(request.body);
     if (!body.body && !body.mediaId) throw invalid('empty_message');
-    await jobs.loadJob(pool, id, user);
+    const { job } = await jobs.loadJob(pool, id, user);
+    await safety.checkCanWrite(pool, job, user);
     await jobs.checkFiles(pool, id, user.id, [body.mediaId]);
     return one(pool, 'insert into messages (job_id, sender_id, body, media_id) values ($1, $2, $3, $4) returning id',
       [id, user.id, body.body ?? null, body.mediaId ?? null]);

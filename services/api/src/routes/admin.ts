@@ -25,6 +25,7 @@ export async function adminRoutes(app: FastifyInstance) {
           (select count(*) from mechanic_profiles where online) as online,
           (select count(*) from kyc_documents where status = 'pending') as documents,
           (select count(*) from disputes where status = 'open') as disputes,
+          (select count(*) from user_reports where status = 'open') as user_reports,
           (select count(*) from leads where stage = 'new') as leads
         from jobs`),
       one(pool, `select
@@ -40,6 +41,14 @@ export async function adminRoutes(app: FastifyInstance) {
         left join jobs j on (j.created_at at time zone 'Asia/Kolkata')::date = d::date group by d order by d`),
     ]);
     return { now, times, daily };
+  });
+
+  // The CRM has no push notifications, so its pages ask for the same alerts here.
+  app.get('/admin/alerts', async (request) => {
+    const staff = await currentStaff(request, 'dispatcher');
+    return many(pool, `select n.id, n.data->>'reason' as reason, (n.data->>'number')::int as number, j.id as job_id, n.created_at from notifications n
+      left join jobs j on j.number = (n.data->>'number')::int
+      where n.user_id = $1 and n.template = 'ops_alert' and n.channel = 'push' and n.created_at > now() - interval '1 day' order by n.id desc limit 50`, [staff.id]);
   });
 
   app.get('/admin/live', async (request) => {
@@ -342,6 +351,39 @@ export async function adminRoutes(app: FastifyInstance) {
         where id = $1 and status = 'open' returning job_id`, [id, b.resolution, b.adjustmentPaise, staff.id]);
       if (!d) throw conflict('already_resolved');
       await audit(db, staff.id, 'resolve_dispute', 'job', d.job_id, b);
+    });
+    return { ok: true };
+  });
+  // People and messages reported from the chat of either app.
+  app.get('/admin/user-reports', async (request) => {
+    await currentStaff(request, 'dispatcher');
+    return many(pool, `select r.id, r.job_id, r.reported_id, r.reason, r.note, r.status, r.resolution, r.created_at, r.message_id, j.number,
+        a.name as reporter, a.phone as reporter_phone, b.name as reported, b.phone as reported_phone, b.blocked_at, b.deleted_at, r.reported_id = j.mechanic_id as reported_is_mechanic,
+        m.body, m.media_id, m.removed_at, md.content_type, s.name as resolved_by_name,
+        (select count(distinct x.reporter_id) from user_reports x where x.reported_id = r.reported_id) as reporters,
+        (select count(*) from user_blocks x where x.blocked_id = r.reported_id) as blocked_by
+      from user_reports r join jobs j on j.id = r.job_id join users a on a.id = r.reporter_id join users b on b.id = r.reported_id
+      left join messages m on m.id = r.message_id left join media md on md.id = m.media_id left join users s on s.id = r.resolved_by
+      order by r.status, r.created_at desc limit 200`);
+  });
+  app.post('/admin/user-reports/:id', async (request) => {
+    const staff = await currentStaff(request, 'dispatcher');
+    const { id } = s.params.parse(request.params);
+    const b = z.object({ resolution: s.text(1000), removeMessage: z.boolean().default(false), blockUser: z.boolean().default(false) }).parse(request.body);
+    if (b.blockUser && staff.staffRole !== 'admin') throw forbidden();
+    await tx(async (db) => {
+      const r = await one(db, `update user_reports set status = 'resolved', resolution = $2, resolved_by = $3, resolved_at = now()
+        where id = $1 and status = 'open' returning reported_id, message_id`, [id, b.resolution, staff.id]);
+      if (!r) throw conflict('already_resolved');
+      if (b.removeMessage && r.message_id) await db.query('update messages set removed_at = coalesce(removed_at, now()) where id = $1', [r.message_id]);
+      if (b.blockUser) {
+        if (r.reported_id === staff.id) throw invalid('own_account');
+        // A closed account cannot finish a repair, and the other side would be left at the roadside.
+        if (await one(db, `select 1 from jobs where (driver_id = $1 or mechanic_id = $1) and status not in ('paid', 'closed', 'cancelled', 'tow_required') limit 1`, [r.reported_id])) throw conflict('open_job');
+        await db.query('update users set blocked_at = coalesce(blocked_at, now()) where id = $1', [r.reported_id]);
+        await audit(db, staff.id, 'block', 'user', r.reported_id, { reason: b.resolution });
+      }
+      await audit(db, staff.id, 'resolve_report', 'user', r.reported_id, b);
     });
     return { ok: true };
   });

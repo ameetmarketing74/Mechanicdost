@@ -11,6 +11,7 @@ export 'src/location.dart';
 export 'src/map.dart';
 export 'src/media.dart';
 export 'src/push.dart';
+export 'src/safety.dart';
 export 'src/session.dart';
 export 'src/theme.dart';
 export 'src/widgets.dart';

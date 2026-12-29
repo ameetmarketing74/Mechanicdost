@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
-/** Frame and language for pages opened from an SMS link. Hindi first, one tap to English. */
+/** Frame and language for pages opened from a shared link. Hindi first, one tap to English. */
 export function useLinkLanguage() {
   const [lang, setLang] = useState<Lang>('hi');
   useEffect(() => { try {

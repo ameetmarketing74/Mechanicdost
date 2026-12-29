@@ -1,0 +1,37 @@
+Truck broken down on the highway? MechanicDost finds a truck mechanic near you. Press SOS, tap a picture of the fault, and mechanics near your truck get an alert. When one accepts, you see who is coming and follow them on the map until they reach you.
+
+Made for truck drivers and truck owners in India, in Hindi and English.
+
+FOR TRUCK DRIVERS
+• One SOS button. Your location is sent with the request.
+• Tap a picture to show the fault: tyre, engine, battery, brake, clutch, electrical or overheating. Not sure? There is a button for that too.
+• Add a photo or a voice note instead of typing.
+• See the mechanic's name, photo, garage and distance before they arrive.
+• Call or message the mechanic from the app.
+• Give the arrival code only when the mechanic is standing in front of you.
+• See an itemised estimate for labour, parts and visit fee. Work starts only after it is approved.
+• Check the repair first, then pay the mechanic directly by UPI or cash.
+
+FOR TRUCK OWNERS AND FLEETS
+• Add your trucks and drivers in one place.
+• Get a mechanic for any of your trucks, even when you are far away.
+• Set an approval limit. You are asked before the spending goes above it.
+• Choose preferred mechanics, who get priority for your trucks.
+• See repair costs and stopped hours for each truck, and share them as a PDF or an Excel file.
+
+WHILE YOU WAIT
+• Safety steps for stopping on the highway.
+• Quick buttons for 112 (police and ambulance) and 1033 (highway help).
+• Share a live link of the job with your owner or family.
+• Add the e-way bill expiry time and the app reminds you.
+• Weak internet? The app keeps trying to send your request, and can fill in an SMS for you.
+
+MECHANICS WHOSE ID IS CHECKED
+A mechanic can take jobs only after our team has checked a photo ID and an address proof. After the repair you can rate the work, and report a problem if the fault comes back or the bill is wrong.
+
+WHERE IT WORKS
+We are starting with the Delhi to Jaipur highway and adding more stretches. If no mechanic near you is free, our team tries to find one by phone.
+
+Are you a truck mechanic? Look for our other app, MechanicDost Partner.
+
+MechanicDost is not an emergency service. If someone is hurt or there is a fire, call 112 first. Names, jobs, times and ratings in the pictures are examples.

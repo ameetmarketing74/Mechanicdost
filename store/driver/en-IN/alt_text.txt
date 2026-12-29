@@ -1,0 +1,8 @@
+1. Driver home screen with a red SOS button and pictures of truck faults
+2. Map with the mechanic on the way to the truck and the arrival code
+3. Repair estimate waiting for approval, with Approve and Reject buttons
+4. Eight pictures to choose the fault, from tyre to overheating
+5. Mechanic on the way, with time left on the e-way bill
+6. Safety questions before the request is sent
+7. List of an owner's trucks and drivers
+8. Timeline of a finished repair from request to payment

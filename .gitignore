@@ -14,3 +14,6 @@ local.properties
 # Firebase settings belong to the owner and are added at build time
 google-services.json
 *.tsbuildinfo
+
+# Promo videos are large and can be made again
+store/**/*.mp4

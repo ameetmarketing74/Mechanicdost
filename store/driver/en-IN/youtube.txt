@@ -1,0 +1,7 @@
+TITLE
+MechanicDost: find a truck mechanic on the highway
+
+DESCRIPTION
+See how MechanicDost works when a truck breaks down on the highway: press SOS, choose the fault, follow the mechanic on the map, approve the estimate, and get moving again.
+
+In Hindi and English, for truck drivers and truck owners in India. Names, times and ratings are examples.

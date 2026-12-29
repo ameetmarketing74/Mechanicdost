@@ -1,0 +1,8 @@
+1. New job alert with the fault, distance and time to reach
+2. Mechanic home screen showing that they are online
+3. Map with the route from the mechanic to the truck
+4. Form for an itemised estimate of labour and parts
+5. Completed job with photos before and after the repair
+6. Pictures to choose which truck faults you repair
+7. Work hours, night work and holiday settings
+8. Screen to add a photo ID and an address proof

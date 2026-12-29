@@ -19,6 +19,7 @@ export interface VoiceConnector {
 export interface PushConnector {
   send(token: string, message: { title: string; body: string; data: Record<string, string>; urgent: boolean }): Promise<void>;
 }
+export interface AccountsConnector { remove(uid: string): Promise<void> }
 export interface MapsConnector {
   /** Road distance and time from each origin to one destination, in the same order. */
   eta(origins: Point[], destination: Point): Promise<{ distanceM: number; minutes: number }[]>;
@@ -30,15 +31,16 @@ export interface StorageConnector {
 
 // Test versions, used until real providers are connected --------------------------
 
+// On the live server nothing is sent and nothing about the person is written to the log.
 const logSms: SmsConnector = {
-  async send(phone, text) { console.log(`[sms] ${phone}: ${text}`); },
+  async send(phone, text, template) { console.log(config.production ? `[sms] not sent, no provider: ${template}` : `[sms] ${phone}: ${text}`); },
 };
 const logVoice: VoiceConnector = {
-  async announce(phone, text) { console.log(`[voice] ${phone}: ${text}`); },
+  async announce(phone, text) { console.log(config.production ? '[voice] not called, no provider' : `[voice] ${phone}: ${text}`); },
   async connect() { return false; },
 };
 const logPush: PushConnector = {
-  async send(_token, message) { console.log(`[push] ${message.title}: ${message.body}`); },
+  async send(_token, message) { console.log(config.production ? '[push] not sent, Firebase is not connected' : `[push] ${message.title}: ${message.body}`); },
 };
 
 export function straightLineM(a: Point, b: Point): number {
@@ -102,14 +104,15 @@ const googleMaps: MapsConnector = {
   },
 };
 
-function firebasePush(serviceAccount: { project_id: string; client_email: string; private_key: string }): PushConnector {
+type ServiceAccount = NonNullable<typeof config.serviceAccount>;
+function googleAccess(serviceAccount: ServiceAccount, scope: string) {
   let token: { value: string; expires: number } | undefined;
-  async function accessToken() {
+  return async () => {
     if (token && token.expires > Date.now() + 60_000) return token.value;
     const now = Math.floor(Date.now() / 1000);
     const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
-      iss: serviceAccount.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      iss: serviceAccount.client_email, scope,
       aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
     })}`;
     const signature = createSign('RSA-SHA256').update(unsigned).sign(serviceAccount.private_key, 'base64url');
@@ -121,7 +124,11 @@ function firebasePush(serviceAccount: { project_id: string; client_email: string
     const body = await response.json() as { access_token: string; expires_in: number };
     token = { value: body.access_token, expires: Date.now() + body.expires_in * 1000 };
     return token.value;
-  }
+  };
+}
+
+function firebasePush(serviceAccount: ServiceAccount): PushConnector {
+  const accessToken = googleAccess(serviceAccount, 'https://www.googleapis.com/auth/firebase.messaging');
   return {
     async send(deviceToken, { title, body, data, urgent }) {
       const response = await fetch(`https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`, {
@@ -142,22 +149,40 @@ function firebasePush(serviceAccount: { project_id: string; client_email: string
   };
 }
 
+/** Removes the person's sign-in record from Firebase when they delete their account. */
+function firebaseAccounts(serviceAccount: ServiceAccount): AccountsConnector {
+  const accessToken = googleAccess(serviceAccount, 'https://www.googleapis.com/auth/cloud-platform');
+  return {
+    async remove(uid) {
+      const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${serviceAccount.project_id}/accounts:delete`, {
+        method: 'POST', signal: AbortSignal.timeout(8000),
+        headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' }, body: JSON.stringify({ localId: uid }),
+      });
+      if (!response.ok) throw new Error(`firebase accounts ${response.status}`);
+    },
+  };
+}
+
 export const connectors: {
   sms: SmsConnector; voice: VoiceConnector; push: PushConnector; maps: MapsConnector; storage: StorageConnector;
   /** Missing until its keys are set. Then people pay the mechanic directly, as before. */
   gateway?: GatewayConnector;
+  accounts?: AccountsConnector;
 } = {
   sms: logSms,
   voice: logVoice,
-  push: config.fcmServiceAccount ? firebasePush(JSON.parse(config.fcmServiceAccount)) : logPush,
+  push: config.serviceAccount ? firebasePush(config.serviceAccount) : logPush,
   maps: config.googleMapsKey ? googleMaps : approximateMaps,
   storage: diskStorage,
   gateway: config.cashfree ? cashfree(config.cashfree.appId, config.cashfree.secret, config.cashfree.mode) : config.production ? undefined : testGateway(),
+  accounts: config.serviceAccount && firebaseAccounts(config.serviceAccount),
 };
 
-/** Login codes must reach real phones, so production refuses to run on the test SMS connector. */
+/** People must be able to sign in, and login codes must reach real phones. */
 export function assertProductionReady() {
-  if (config.production && connectors.sms === logSms) throw new Error('No SMS provider is connected');
+  if (!config.production) return;
+  if (config.smsLogin && connectors.sms === logSms) throw new Error('SMS_LOGIN is on, but no SMS provider is connected');
+  if (!config.smsLogin && !config.firebaseProjectId) throw new Error('Nobody can sign in: set FIREBASE_PROJECT_ID, or connect an SMS provider and set SMS_LOGIN=on');
 }
 
 export const newStorageKey = () => randomUUID();

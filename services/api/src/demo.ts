@@ -37,8 +37,10 @@ export async function seedDemo() {
   };
   async function signIn(phone: string, as: string): Promise<Api> {
     const call = caller();
-    await call('')('POST', '/auth/otp', { phone });
-    return call((await call('')('POST', '/auth/verify', { phone, code: '123456', app: as })).token);
+    // In the apps: Continue with Google, then for example 9811000010@example.com.
+    const api = call((await call('')('POST', '/auth/google', { token: `test:${phone.slice(-10)}@example.com`, app: as })).token);
+    await api('POST', '/me/phone', { phone });
+    return api;
   }
   const photo = async (api: Api, kind: string, jobId?: string, name = kind) =>
     (await api('POST', `/media?kind=${kind}${jobId ? `&jobId=${jobId}` : ''}`, picture(name), 'image/jpeg')).id;

@@ -1,6 +1,11 @@
 const env = process.env;
 const production = env.NODE_ENV === 'production';
 
+/** The service-account JSON is used for notifications and for deleting sign-ins. */
+const serviceAccount = env.FCM_SERVICE_ACCOUNT ? JSON.parse(env.FCM_SERVICE_ACCOUNT) as { project_id: string; client_email: string; private_key: string } : undefined;
+const firebaseProjectId = env.FIREBASE_PROJECT_ID || serviceAccount?.project_id;
+if (production && env.TEST_LOGIN === 'on') throw new Error('TEST_LOGIN must not be set in production');
+
 function required(name: string, devDefault: string): string {
   const value = env[name];
   if (value) return value;
@@ -19,6 +24,12 @@ export const config = {
   crmUrl: required('CRM_URL', 'http://localhost:3001'),
   corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001').split(','),
   uploadDir: env.UPLOAD_DIR ?? './uploads',
+  /** Set when people sign in to the apps with Google. */
+  firebaseProjectId,
+  /** Sign in as anyone by typing an email address, for a computer with test data. Impossible in production. */
+  testLogin: !production && (env.TEST_LOGIN === 'on' || (!firebaseProjectId && env.TEST_LOGIN !== 'off')),
+  /** Mobile number and code. Switched off until an SMS provider is connected. */
+  smsLogin: env.SMS_LOGIN === 'on',
   /** Fixed login code for development. Never active in production. */
   testOtp: production ? undefined : (env.TEST_OTP ?? '123456'),
   /** One test number for the Play Store reviewer, as `+91XXXXXXXXXX:123456`. Remove it after the review. */
@@ -29,5 +40,5 @@ export const config = {
   /** Cashfree. Keep both keys on the server only. */
   cashfree: env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY
     ? { appId: env.CASHFREE_APP_ID, secret: env.CASHFREE_SECRET_KEY, mode: env.CASHFREE_MODE === 'production' ? 'production' as const : 'sandbox' as const } : undefined,
-  fcmServiceAccount: env.FCM_SERVICE_ACCOUNT, // service-account JSON
+  serviceAccount,
 };

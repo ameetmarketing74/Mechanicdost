@@ -1,8 +1,9 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, createSign, generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { housekeeping, tick } from '../src/background.ts';
 import { many, one, pool } from '../src/db.ts';
 import { notifyDispatchers, sendDue } from '../src/notify.ts';
+import { forgetKeys, verifyGoogle } from '../src/connectors/google.ts';
 import { cashfree, testGateway } from '../src/connectors/gateway.ts';
 import { connectors } from '../src/connectors/index.ts';
 import { isNight } from '../src/pricing.ts';
@@ -439,6 +440,131 @@ describe('bills', () => {
     expect(await admin.ok('GET', '/admin/bills')).toHaveLength(0);
     await m.ok('PATCH', `/mechanic/bills/${id}`, { void: true });
     expect((await m.ok('GET', '/mechanic/earnings')).account.own_paise).toBe(0);
+  });
+});
+
+describe('Google sign-in', () => {
+  const google = async (email: string, app: 'driver' | 'mechanic' = 'driver') => {
+    const c = new Client('');
+    c.token = (await c.ok('POST', '/auth/google', { token: `test:${email}`, app })).token;
+    c.id = (await c.ok('GET', '/me')).id;
+    return c;
+  };
+  const truck = { registration: 'HR55AZ1111', make: 'Tata', class: 'hcv' };
+
+  it('signs in twice as the same person, who can do nothing before giving a number', async () => {
+    const c = await google('a@example.com');
+    expect(await c.ok('GET', '/me')).toMatchObject({ phone: null, email: 'a@example.com', name: null });
+    expect((await c.raw('GET', '/vehicles')).body.error).toBe('phone_needed');
+    expect((await c.raw('POST', '/vehicles', truck)).status).toBe(403);
+    await c.ok('POST', '/me/consent', { version: '1', granted: true });
+    await c.ok('POST', '/me/phone', { phone: '98765 00001' });
+    await c.ok('POST', '/vehicles', truck);
+    const again = await google('A@example.com', 'mechanic');
+    expect(again.id).toBe(c.id);
+    expect(await again.ok('GET', '/me')).toMatchObject({ phone: '+919876500001', consented: true });
+    await again.ok('GET', '/mechanic/profile');
+    expect((await one(pool, 'select phone_verified_at from users where id = $1', [c.id]))!.phone_verified_at).toBeNull();
+    expect((await admin.raw('POST', '/me/phone', { phone: '9876500002' })).status).toBe(422);
+  });
+
+  it('never opens somebody else\'s account through a typed number', async () => {
+    const real = await signIn('driver', '+919876500010'), byGoogle = await google('b@example.com');
+    await byGoogle.ok('POST', '/me/phone', { phone: '9876500011' });
+    const c = await google('c@example.com');
+    for (const phone of ['9876500010', '9876500011']) expect((await c.raw('POST', '/me/phone', { phone })).body.error).toBe('phone_taken');
+    expect((await c.raw('POST', '/me/phone', { phone: '9876500010', code: '123456' })).body.error).toBe('phone_taken');
+    // And a code sent by SMS does not open an account whose number was only typed in.
+    await c.ok('POST', '/auth/otp', { phone: '9876500011' });
+    expect((await c.raw('POST', '/auth/verify', { phone: '9876500011', code: '123456', app: 'driver' })).body.error).toBe('use_google');
+    expect((await real.ok('GET', '/me')).id).toBe(real.id);
+    // Two people typing one new number at the same moment: one gets it.
+    const d = await google('d@example.com');
+    expect((await Promise.all([c, d].map((x) => x.raw('POST', '/me/phone', { phone: '9876500012' })))).map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('gives a driver the record their owner made, with the owner\'s code', async () => {
+    const owner = await google('owner@example.com');
+    await owner.ok('POST', '/me/phone', { phone: '9876500020' });
+    await owner.ok('PUT', '/fleet', { name: 'Sharma' });
+    const vehicle = await owner.ok('POST', '/vehicles', { ...truck, asOwner: true });
+    const { id, code } = await owner.ok('POST', '/fleet/drivers', { phone: '9876500021', name: 'Ramesh' });
+    expect(code).toMatch(/^\d{6}$/);
+    await owner.ok('PATCH', `/vehicles/${vehicle.id}`, { driverId: id });
+    const c = await google('driver@example.com'), try_ = (x?: string) => c.raw('POST', '/me/phone', { phone: '9876500021', ...(x && { code: x }) });
+    await c.ok('POST', '/me/consent', { version: '1', granted: true });
+    expect((await try_()).body.error).toBe('phone_known');
+    // Another owner cannot get a code for a driver who already belongs to someone.
+    const other = await google('other@example.com');
+    await other.ok('POST', '/me/phone', { phone: '9876500022' });
+    await other.ok('PUT', '/fleet', { name: 'Other' });
+    expect((await other.ok('POST', '/fleet/drivers', { phone: '9876500021', name: 'X' })).code).toBeNull();
+    const wrong = code === '111111' ? '222222' : '111111';
+    expect((await Promise.all([1, 2, 3, 4].map(() => try_(wrong)))).map((r) => r.status)).toEqual([401, 401, 401, 401]);
+    expect((await try_(code)).status).toBe(200);
+    const me = await c.ok('GET', '/me');
+    expect(me).toMatchObject({ id, name: 'Ramesh', phone: '+919876500021', email: 'driver@example.com', consented: true });
+    expect(await c.ok('GET', '/vehicles')).toHaveLength(1);
+    expect((await google('driver@example.com')).id).toBe(id);
+    expect((await one(pool, 'select count(*) as n from users where email = $1', ['driver@example.com']))!.n).toBe(1);
+    expect((await google('late@example.com').then((x) => x.raw('POST', '/me/phone', { phone: '9876500021', code }))).body.error).toBe('phone_taken');
+  });
+
+  it('stops guessing a join code after five tries', async () => {
+    await admin.ok('POST', '/admin/jobs', { ...sos('x'), vehicleId: undefined, callerPhone: '9876500030', callerName: 'Caller', vehicle: truck });
+    const { id } = (await one(pool, 'select id from users where phone = $1', ['+919876500030']))!;
+    const { code } = await admin.ok('POST', `/admin/users/${id}/join-code`), c = await google('e@example.com');
+    const wrong = code === '111111' ? '222222' : '111111';
+    const tries = await Promise.all(Array.from({ length: 8 }, () => c.raw('POST', '/me/phone', { phone: '9876500030', code: wrong })));
+    expect(tries.filter((r) => r.status === 401).length).toBeGreaterThanOrEqual(5);
+    expect((await c.raw('POST', '/me/phone', { phone: '9876500030', code })).body.error).toBe('phone_known');
+  });
+
+  it('moves an account to a new Google account, and frees a number, for administrators only', async () => {
+    const old = await google('old@example.com');
+    await old.ok('POST', '/me/phone', { phone: '9876500040' });
+    const { passwordLink } = await admin.ok('PUT', '/admin/staff', { email: 'desk@example.com', name: 'Desk', role: 'dispatcher', active: true });
+    await old.ok('POST', '/auth/staff/password', { token: passwordLink.split('#')[1], password: PASSWORD });
+    const desk = await signInStaff('desk@example.com');
+    expect((await desk.raw('POST', `/admin/users/${old.id}/join-code`)).status).toBe(403);
+    const { code } = await admin.ok('POST', `/admin/users/${old.id}/join-code`), now = await google('new@example.com');
+    await now.ok('POST', '/me/phone', { phone: '9876500040', code });
+    expect((await now.ok('GET', '/me')).id).toBe(old.id);
+    expect((await old.raw('GET', '/me')).status).toBe(401);
+    expect((await desk.raw('POST', `/admin/users/${old.id}/free-phone`, { reason: 'x' })).status).toBe(403);
+    await admin.ok('POST', `/admin/users/${old.id}/free-phone`, { reason: 'Typed a wrong number' });
+    expect((await now.raw('GET', '/vehicles')).body.error).toBe('phone_needed');
+  });
+
+  it('forgets the Google account when the person deletes theirs', async () => {
+    const c = await google('gone@example.com'), removed: string[] = [];
+    connectors.accounts = { remove: async (uid) => { removed.push(uid); } };
+    try { await c.ok('DELETE', '/me'); } finally { delete connectors.accounts; }
+    expect(removed).toEqual(['test:gone@example.com']);
+    expect(await one(pool, 'select email, firebase_uid, name from users where id = $1', [c.id])).toEqual({ email: null, firebase_uid: null, name: null });
+    expect((await google('gone@example.com')).id).not.toBe(c.id);
+  });
+
+  it('accepts only tokens Google signed for this project', async () => {
+    const pair = generateKeyPairSync('rsa', { modulusLength: 2048 }), other = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const now = Math.floor(Date.now() / 1000), good = { iss: 'https://securetoken.google.com/md-test', aud: 'md-test', sub: 'u1', email: 'X@example.com', iat: now, auth_time: now, exp: now + 3600, firebase: { sign_in_provider: 'google.com' } };
+    const token = (claims: object = {}, head: object = {}, key = pair.privateKey) => {
+      const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+      const unsigned = `${part({ alg: 'RS256', kid: 'k1', ...head })}.${part({ ...good, ...claims })}`;
+      return `${unsigned}.${createSign('RSA-SHA256').update(unsigned).sign(key, 'base64url')}`;
+    };
+    let reads = 0;
+    vi.stubGlobal('fetch', async () => { reads++; return new Response(JSON.stringify({ k1: pair.publicKey.export({ type: 'spki', format: 'pem' }) }), { headers: { 'cache-control': 'public, max-age=1000' } }); });
+    forgetKeys();
+    try {
+      expect(await verifyGoogle(token(), 'md-test')).toEqual({ uid: 'u1', email: 'x@example.com' });
+      for (const bad of [token({ aud: 'x' }), token({ iss: 'https://securetoken.google.com/x' }), token({ exp: now - 100 }), token({ iat: now + 900 }), token({ sub: '' }), token({ firebase: { sign_in_provider: 'password' } }),
+        token({}, { kid: 'k2' }), token({}, { alg: 'none' }), token({}, { alg: 'HS256' }), token({}, {}, other.privateKey), `${token().split('.').slice(0, 2).join('.')}.`, 'x.y.z', 'test:a@example.com', '']) expect(await verifyGoogle(bad, 'md-test')).toBeUndefined();
+      expect(reads).toBe(1);
+      vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
+      forgetKeys();
+      await expect(verifyGoogle(token(), 'md-test')).rejects.toThrow('google keys');
+    } finally { vi.unstubAllGlobals(); forgetKeys(); }
   });
 });
 

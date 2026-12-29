@@ -1,6 +1,6 @@
 # Connect MechanicDost to real services
 
-Do these in order. Steps 1 to 4 put the product online. Steps 5 to 10 make it ready for the public.
+Do these in order. Steps 1 to 5 put the product online. Steps 6 to 10 make it ready for the public.
 
 ## 1. Database
 
@@ -56,20 +56,40 @@ Build with `apps/Dockerfile`, or on a Next.js host with `apps/website` and `apps
 
 ## 4. SMS and calls
 
-The API refuses to start in production until SMS is connected, because login codes would not arrive.
+The apps sign in with Google (step 5), so SMS is not needed to go live. Until it is connected, SMS alerts and calls are not sent: truck owners get no SMS links to approve an estimate, and a mechanic whose app is closed is alerted only by notification.
+
+To bring back login by mobile number and code as well, connect SMS and set `SMS_LOGIN=on`. The API refuses to start if it is on without a provider.
 
 1. Register the company, the sender name and each message text on a DLT portal. This needs PAN and GST.
 2. Choose an SMS provider that supports DLT and automated calls.
 3. In `services/api/src/connectors/index.ts`, write one object with `send(phone, text, template)` and set it as `connectors.sms`. `template` names the message, so it can be matched to the DLT template id. All texts are in `src/notify.ts`.
 4. For automated job calls and hidden numbers, do the same with `connectors.voice`. Without it, the Call button opens the normal dialler.
 
-## 5. Notifications
+## 5. Firebase: Google sign-in and notifications
 
-1. Create a Firebase project with two Android apps, `com.ameetpandey.mechanicdost` and `com.ameetpandey.vendormechanicdost`.
-2. Save each `google-services.json` in `apps/driver/android/app/` or `apps/mechanic/android/app/`. The build finds it by itself.
-3. Put the service-account JSON in `FCM_SERVICE_ACCOUNT`.
+Order matters: turn on Google and add the fingerprints before you download the two files.
 
-Without this, a mechanic is alerted inside the open app and by SMS and call.
+1. In the [Firebase console](https://console.firebase.google.com), create one project for both apps. Analytics is not needed.
+2. Add two Android apps: `com.ameetpandey.mechanicdost` and `com.ameetpandey.vendormechanicdost`.
+3. In Project settings, add these certificate fingerprints, SHA-1 and SHA-256, to both apps:
+   - the debug key of each computer that builds for a phone: `cd apps/driver/android && ./gradlew signingReport`
+   - the upload key, once it exists: `keytool -list -v -keystore <file> -alias <alias>`
+   - Google Play's own key, once the app is in Play Console, from its App signing page. Google signs the app again, so without this sign-in fails for everyone who installs from Play.
+4. In Authentication, Sign-in method, turn on **Google** and choose a support email. Leave the other methods off.
+5. Download `google-services.json` for each app and save it in `apps/driver/android/app/` or `apps/mechanic/android/app/`. The build finds it by itself. Git ignores both files, because the repository is public. Download again after adding a fingerprint.
+6. On the server, set `FIREBASE_PROJECT_ID` to the project ID, for the API. It is not secret.
+7. For notifications, in Project settings, Service accounts, make a new private key and put the whole JSON on one line in `FCM_SERVICE_ACCOUNT`, for the API and the worker. **This one is secret**: whoever has it controls the Firebase project. Keep it only in the server's settings. With it the API also removes a person's sign-in from Firebase when they delete their account.
+8. In Google Cloud, Google Auth Platform, Branding, fill in the app name, support email, website and privacy page. In Audience, publish the app, so that everyone can sign in and not only test users.
+
+If sign-in opens and closes again after choosing an account, a fingerprint or package name is missing, or the file is older than the fingerprint.
+
+**Mobile numbers are not checked.** With Google sign-in people type their own number, and no code goes to it. The rules that follow from that:
+
+- A typed number never opens a record that already exists. A driver added by a truck owner needs the code the owner sends from the app. For everyone else, support makes one in the CRM, under Mechanics or Fleets and drivers, after calling the number.
+- The same code moves an account to a new Google account, for someone who lost theirs. Only an administrator can do that.
+- Somebody typed a number that is not theirs: an administrator removes it with Wrong number.
+- Call every new mechanic on their number before approving their ID documents.
+- A bill sent to a typed number opens from its link, and does not show up in the app of whoever typed that number.
 
 ## 6. Android apps
 
@@ -85,7 +105,7 @@ Signing: create an upload key and `android/key.properties` in each app with `sto
 Play Console needs:
 - the privacy page `/en/privacy` and the account deletion page `/en/delete-account`
 - a declaration, with a short video, for the mechanic app's location use while a job is active
-- a test login for the reviewer: set `REVIEW_LOGIN`, and remove it after the review
+- access for the reviewer: a Google account made for the review, with its number already added and, in the mechanic app, its documents approved. Write its email and password in Play Console, App access. `REVIEW_LOGIN` works only with `SMS_LOGIN=on`
 
 `store-icon-512.png` in each app folder is the store icon.
 

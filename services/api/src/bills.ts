@@ -135,10 +135,11 @@ export async function sendBill(db: Db, job: Row, viewer: Viewer, user: User, b: 
   const data = { bill: bill.id, name: user.name ?? '', registration: bill.registration ?? '', total: rupees(bill.total_paise), purpose: b.purpose, link: bill.link };
   // A typed number gets no SMS from us: the driver sends the link from their own phone.
   if (toUser) await notify(db, toUser, 'bill_sent', data, { channels: ['push', 'sms'] });
-  else await notify(db, (await one(db, 'select id from users where phone = $1 and deleted_at is null', [b.phone]))?.id, 'bill_sent', data);
+  else await notify(db, (await one(db, 'select id from users where phone = $1 and phone_verified_at is not null and deleted_at is null', [b.phone]))?.id, 'bill_sent', data);
 }
 
-const MINE = '(s.to_user = $1 or s.to_phone = (select phone from users where id = $1))';
+/** A bill sent to a typed number shows only to someone whose number was checked by SMS. Anyone else opens it from the link. */
+const MINE = '(s.to_user = $1 or s.to_phone = (select phone from users where id = $1 and phone_verified_at is not null))';
 
 export async function inbox(db: Db, userId: string) {
   const rows = await many(db,

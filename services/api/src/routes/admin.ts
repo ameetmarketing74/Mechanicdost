@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { currentStaff } from '../auth.ts';
+import { currentStaff, joinCode } from '../auth.ts';
 import { many, one, pool, tx } from '../db.ts';
 import { assign, candidates, rank, restart } from '../dispatch.ts';
-import { conflict, invalid, notFound } from '../errors.ts';
+import { conflict, forbidden, invalid, notFound } from '../errors.ts';
 import { audit } from '../events.ts';
 import * as jobs from '../jobs.ts';
 import { notify } from '../notify.ts';
@@ -129,7 +129,7 @@ export async function adminRoutes(app: FastifyInstance) {
     await currentStaff(request, 'dispatcher', 'verifier', 'sales', 'finance');
     const { q, status } = search.parse(request.query);
     return many(pool,
-      `select m.user_id as id, u.name, u.phone, m.garage_name, m.id_check, m.skill_checked, m.online, m.night_available, m.suspended_at, m.rating_avg,
+      `select m.user_id as id, u.name, u.phone, u.email, u.phone_verified_at is not null as phone_checked, u.firebase_uid is not null as google, m.garage_name, m.id_check, m.skill_checked, m.online, m.night_available, m.suspended_at, m.rating_avg,
          m.jobs_completed, m.skills::text[] as skills, m.radius_km, st_y(m.base::geometry) as lat, st_x(m.base::geometry) as lng,
          (select coalesce(sum(amount_paise), 0) from commission_ledger l where l.mechanic_id = m.user_id) as due_paise,
          (select round(avg((response = 'accepted')::int) * 100) from dispatch_attempts a where a.mechanic_id = m.user_id and response in ('accepted', 'rejected', 'expired')) as accept_percent,
@@ -194,7 +194,7 @@ export async function adminRoutes(app: FastifyInstance) {
           (select count(*) from jobs j where j.fleet_id = f.id) as jobs,
           (select coalesce(sum(i.total_paise), 0) from invoices i join jobs j on j.id = i.job_id where j.fleet_id = f.id) as spend_paise
         from fleets f join users u on u.id = f.owner_id where $1 = '%%' or f.name ilike $1 or u.phone ilike $1 or u.name ilike $1 order by f.created_at desc limit 200`, [like(q)]),
-      many(pool, `select u.id, u.name, u.phone, u.created_at, u.blocked_at, (select string_agg(registration, ', ') from vehicles v where v.driver_id = u.id) as vehicles,
+      many(pool, `select u.id, u.name, u.phone, u.email, u.phone_verified_at is not null as phone_checked, u.firebase_uid is not null as google, u.created_at, u.blocked_at, (select string_agg(registration, ', ') from vehicles v where v.driver_id = u.id) as vehicles,
           (select count(*) from jobs j where j.driver_id = u.id) as jobs
         from users u where 'driver' = any(u.roles) and u.deleted_at is null and ($1 = '%%' or u.name ilike $1 or u.phone ilike $1) order by u.created_at desc limit 200`, [like(q)]),
     ]);
@@ -209,6 +209,35 @@ export async function adminRoutes(app: FastifyInstance) {
     await tx(async (db) => {
       await db.query('update users set blocked_at = case when $2 then now() end where id = $1', [id, b.blocked]);
       await audit(db, staff.id, b.blocked ? 'block' : 'unblock', 'user', id, { reason: b.reason });
+    });
+    return { ok: true };
+  });
+
+  // Google sign-in has no code on the phone, so support helps when a number is already in use.
+  app.post('/admin/users/:id/join-code', async (request) => {
+    const staff = await currentStaff(request, 'dispatcher');
+    const { id } = s.params.parse(request.params);
+    return tx(async (db) => {
+      const u = await one(db, `select (firebase_uid is not null or phone_verified_at is not null) as joined, exists(select 1 from staff where user_id = users.id) as staff
+        from users where id = $1 and phone is not null and deleted_at is null for update`, [id]);
+      if (!u) throw notFound();
+      // This hands an account that is in use to another Google account, so only an administrator may do it.
+      if ((u.joined || u.staff) && staff.staffRole !== 'admin') throw forbidden();
+      const code = await joinCode(db, id);
+      await audit(db, staff.id, 'join_code', 'user', id);
+      return { code };
+    });
+  });
+  app.post('/admin/users/:id/free-phone', async (request) => {
+    const staff = await currentStaff(request, 'admin');
+    const { id } = s.params.parse(request.params);
+    const { reason } = z.object({ reason: s.text(300) }).parse(request.body);
+    await tx(async (db) => {
+      if (await one(db, `select 1 from jobs where (driver_id = $1 or mechanic_id = $1) and status not in ('paid', 'closed', 'cancelled', 'tow_required') limit 1`, [id])) throw invalid('open_job');
+      const done = await db.query('update users set phone = null, phone_verified_at = null where id = $1 and firebase_uid is not null and deleted_at is null', [id]);
+      if (done.rowCount === 0) throw notFound();
+      await db.query('update mechanic_profiles set online = false where user_id = $1', [id]);
+      await audit(db, staff.id, 'free_phone', 'user', id, { reason });
     });
     return { ok: true };
   });

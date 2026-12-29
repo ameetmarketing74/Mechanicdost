@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'google.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -20,6 +21,10 @@ class Session extends ChangeNotifier {
   bool languageChosen = false;
   Json? me;
   String helpline = '';
+  /// Ways to sign in, as the server offers them. `test` exists only on a computer with test data.
+  Json login = const {'google': true, 'sms': false, 'test': false};
+  /// The name on the Google account, to fill in the profile once.
+  String? googleName;
   bool get signedIn => api.token != null;
 
   Future<void> start(String appName) async {
@@ -43,7 +48,9 @@ class Session extends ChangeNotifier {
 
   Future<void> loadConfig() async {
     try {
-      helpline = (await api.get('/config'))['helpline'] as String;
+      final config = await api.get('/config') as Json;
+      helpline = config['helpline'] as String;
+      login = config['login'] as Json? ?? login;
       await prefs.setString('helpline', helpline);
       notifyListeners();
     } on ApiException {
@@ -64,8 +71,19 @@ class Session extends ChangeNotifier {
     if (signedIn) await api.patch('/me', {'language': value});
   }
 
-  Future<void> signIn(String phone, String code) async {
-    final result = await api.post('/auth/verify', {'phone': phone, 'code': code, 'app': app});
+  Future<void> signIn(String phone, String code) async =>
+      _signedIn(await api.post('/auth/verify', {'phone': phone, 'code': code, 'app': app}) as Json);
+
+  Future<void> signInGoogle() async {
+    final account = await chooseGoogleAccount();
+    googleName = account.name;
+    await _signedIn(await api.post('/auth/google', {'token': account.token, 'app': app}) as Json);
+  }
+
+  /// Only answered by a server with test data.
+  Future<void> signInTest(String email) async => _signedIn(await api.post('/auth/google', {'token': 'test:$email', 'app': app}) as Json);
+
+  Future<void> _signedIn(Json result) async {
     api.token = result['token'] as String;
     await _secure.write(key: 'token', value: api.token);
     await api.patch('/me', {'language': language});
@@ -79,11 +97,13 @@ class Session extends ChangeNotifier {
       // Signing out on the phone must work without a network.
     }
     await _clear();
+    await forgetGoogleAccount();
   }
 
   Future<void> _clear() async {
     api.token = null;
     me = null;
+    googleName = null;
     await _secure.delete(key: 'token');
     notifyListeners();
   }

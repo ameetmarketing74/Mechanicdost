@@ -93,13 +93,12 @@ export class Phone {
     await shot('language');
     if (this.language === 'en') await this.tap('English');
     await this.tap('Continue');
-    await this.type(phone);
-    await shot('mobile-number');
-    await this.tap('Send code');
-    await this.find('Log in');
-    await this.type('123456');
-    await shot('code');
+    await shot('sign-in');
+    await this.tap('Continue with Google');
+    await this.type(`${phone}@example.com`);
     await this.tap('Log in');
     await this.settle(1500);
+    // Only someone new is asked for a number.
+    if (await this.has('Your mobile number', 1000)) { await this.type(phone); await shot('mobile-number'); await this.tap('Continue'); await this.settle(1500); }
   }
 }

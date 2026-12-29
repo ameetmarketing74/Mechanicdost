@@ -16,6 +16,13 @@ class ApiException implements Exception {
   String get message => switch (code) {
         'offline' => tr('इंटरनेट नहीं है। नेटवर्क देखें।', 'No internet. Check your network.'),
         'wrong_code' => tr('कोड गलत है या पुराना हो गया।', 'That code is wrong or has expired.'),
+        'google_canceled' => tr('साइन इन पूरा नहीं हुआ। फिर कोशिश करें।', 'Sign-in was not finished. Try again.'),
+        'google_failed' || 'google_down' => tr('Google से साइन इन नहीं हुआ। फिर कोशिश करें।', 'Google sign-in did not work. Try again.'),
+        'google_setup' => tr('इस ऐप में Google साइन इन अभी चालू नहीं है। हेल्पलाइन पर बात करें।', 'Google sign-in is not set up in this app yet. Call the helpline.'),
+        'use_google' => tr('यह नंबर Google से जुड़े खाते का है। Google से साइन इन करें।', 'This number belongs to an account with Google sign-in. Continue with Google.'),
+        'phone_taken' => tr('यह नंबर किसी और खाते में है। आपका है तो हेल्पलाइन पर बात करें।', 'Another account uses this number. If it is yours, call the helpline.'),
+        'phone_known' => tr('यह नंबर हमारे पास पहले से है। मालिक या हेल्पलाइन से मिला कोड डालें।', 'We already know this number. Enter the code from your truck owner or the helpline.'),
+        'phone_needed' => tr('पहले अपना मोबाइल नंबर जोड़ें।', 'Add your mobile number first.'),
         'too_many_codes' || 'too_many_requests' => tr('बहुत बार कोशिश हुई। 10 मिनट बाद फिर करें।', 'Too many tries. Try again in 10 minutes.'),
         'account_blocked' => tr('यह खाता बंद है। हेल्पलाइन पर बात करें।', 'This account is blocked. Call the helpline.'),
         'vehicle_has_open_job' => tr('इस गाड़ी का एक काम पहले से चल रहा है।', 'This truck already has an open job.'),

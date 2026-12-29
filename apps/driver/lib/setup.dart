@@ -11,7 +11,7 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  final _name = TextEditingController(), _company = TextEditingController();
+  final _name = TextEditingController(text: session.googleName), _company = TextEditingController();
   String _role = 'driver';
   @override
   void dispose() {

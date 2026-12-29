@@ -4,3 +4,4 @@ One file per feature: `docs/features/<feature-slug>.md` (10–20 lines). Written
 
 | Feature | Status | Note |
 |---|---|---|
+| Google sign-in and Firebase | Built, needs the Firebase project | [google-sign-in.md](google-sign-in.md) |

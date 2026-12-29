@@ -119,8 +119,9 @@ class TrucksScreen extends StatelessWidget {
               for (final (i, d) in drivers.indexed) ...[
                 if (i > 0) const Divider(),
                 ListTile(
-                  title: Text(d['name'] as String? ?? ''), subtitle: Text(d['registration'] == null ? tr('कोई ट्रक नहीं', 'No truck') : plate(d['registration'] as String)),
-                  leading: IconButton(tooltip: tr('कॉल', 'Call'), icon: const Icon(Icons.call_rounded, color: MdColors.green), onPressed: () => dial(d['phone'] as String)),
+                  title: Text(d['name'] as String? ?? ''), isThreeLine: d['joined'] != true, onTap: d['joined'] == true ? null : () => _invite(context, d['name'] as String? ?? '', d['phone'] as String),
+                  subtitle: Text('${d['joined'] == true ? '' : tr('ऐप में अभी नहीं आए। कोड भेजने के लिए दबाएं।\n', 'Not in the app yet. Tap to send the code.\n')}${d['registration'] == null ? tr('कोई ट्रक नहीं', 'No truck') : plate(d['registration'] as String)}'),
+                  leading: IconButton(tooltip: tr('कॉल', 'Call'), icon: const Icon(Icons.call_rounded, color: MdColors.green), onPressed: d['phone'] == null ? null : () => dial(d['phone'] as String)),
                   trailing: IconButton(tooltip: tr('हटाएं', 'Remove'), icon: const Icon(Icons.close_rounded), onPressed: () async {
                     if (!await confirm(context, tr('${d['name']} को हटाएं?', 'Remove ${d['name']}?'), tr('वे आपके ट्रक से मदद नहीं मांग पाएंगे।', 'They can no longer ask for help for your trucks.'), tr('हटाएं', 'Remove'), danger: true)) return;
                     await session.api.delete('/fleet/drivers/${d['id']}');
@@ -134,9 +135,45 @@ class TrucksScreen extends StatelessWidget {
       );
 
   Future<String?> _chooseDriver(BuildContext context, List<Json> drivers) => showModalBottomSheet<String>(context: context, builder: (sheet) => SafeArea(child: ListView(shrinkWrap: true, children: [
-        for (final d in drivers) ListTile(leading: const Icon(Icons.person_rounded), title: Text(d['name'] as String? ?? d['phone'] as String), onTap: () => Navigator.pop(sheet, d['id'] as String)),
+        for (final d in drivers) ListTile(leading: const Icon(Icons.person_rounded), title: Text('${d['name'] ?? d['phone'] ?? ''}'), onTap: () => Navigator.pop(sheet, d['id'] as String)),
         ListTile(leading: const Icon(Icons.person_off_rounded), title: Text(tr('कोई नहीं', 'Nobody')), onTap: () => Navigator.pop(sheet, '')),
       ])));
+}
+
+/// Adds the driver, or makes a new code for one already added, and offers to send it on WhatsApp.
+Future<void> _invite(BuildContext context, String name, String phone) async {
+  final String? code;
+  try {
+    code = (await session.api.post('/fleet/drivers', {'name': name, 'phone': phone}) as Json)['code'] as String?;
+  } catch (error) {
+    if (context.mounted) showMessage(context, errorText(error));
+    return;
+  }
+  if (!context.mounted || code == null) return;
+  await push<void>(context, InviteScreen(name: name, phone: phone, code: code));
+}
+
+class InviteScreen extends StatelessWidget {
+  const InviteScreen({super.key, required this.name, required this.phone, required this.code});
+  final String name, phone, code;
+  @override
+  Widget build(BuildContext context) => MdPage(
+        title: tr('$name को कोड भेजें', 'Send $name the code'),
+        bottom: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ActionButton(label: tr('WhatsApp पर भेजें', 'Send on WhatsApp'), icon: Icons.chat_rounded, action: () async {
+            final number = phone.replaceAll(RegExp(r'\D'), '');
+            final sent = await whatsApp('+91${number.substring(number.length - 10)}', tr('MechanicDost ऐप में Google से साइन इन करें, अपना यही मोबाइल नंबर डालें और यह कोड डालें: $code', 'Sign in to the MechanicDost app with Google, enter this mobile number of yours, then this code: $code'));
+            if (!sent && context.mounted) showMessage(context, tr('WhatsApp नहीं खुला। कोड फोन पर बता दें।', 'WhatsApp did not open. Tell them the code by phone.'));
+          }),
+          const SizedBox(height: 8),
+          ActionButton(outlined: true, label: tr('हो गया', 'Done'), action: () async => Navigator.pop(context)),
+        ]),
+        children: [
+          Panel(child: Column(children: [Text(tr('ड्राइवर का कोड', 'The driver\'s code'), style: textOf(context).bodyMedium), const SizedBox(height: 6), Text(code, style: textOf(context).displaySmall?.copyWith(letterSpacing: 8))])),
+          const SizedBox(height: 14),
+          Notice(tr('कोड सिर्फ अपने ड्राइवर को दें। इससे उनका नंबर आपके ट्रक से जुड़ता है। कोड 30 दिन चलता है।', 'Give this code only to your driver. It links their number to your trucks. It works for 30 days.')),
+        ],
+      );
 }
 
 class _DriverForm extends StatefulWidget {
@@ -157,14 +194,15 @@ class _DriverFormState extends State<_DriverForm> {
   Widget build(BuildContext context) {
     final ready = _name.text.trim().isNotEmpty && RegExp(r'^[6-9]\d{9}$').hasMatch(_phone.text);
     return MdPage(title: tr('ड्राइवर जोड़ें', 'Add a driver'), bottom: ActionButton(label: tr('जोड़ें', 'Add driver'), action: !ready ? null : () async {
-      await session.api.post('/fleet/drivers', {'name': _name.text.trim(), 'phone': _phone.text});
-      if (context.mounted) Navigator.pop(context, true);
+      final navigator = Navigator.of(context);
+      await _invite(context, _name.text.trim(), _phone.text);
+      if (navigator.mounted) navigator.pop(true);
     }), children: [
       TextField(controller: _name, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('नाम', 'Name'))),
       const SizedBox(height: 14),
       TextField(controller: _phone, keyboardType: TextInputType.phone, maxLength: 10, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('मोबाइल नंबर', 'Mobile number'), prefixText: '+91  ', counterText: '')),
       const SizedBox(height: 14),
-      Notice(tr('ड्राइवर इसी नंबर से ऐप में लॉगिन करे। ट्रक अपने-आप दिखेगा।', 'The driver logs in with this number. The truck appears by itself.')),
+      Notice(tr('ड्राइवर ऐप में यही नंबर और आपका भेजा कोड डाले। ट्रक अपने-आप दिखेगा।', 'The driver enters this number and the code you send in the app. The truck appears by itself.')),
     ]);
   }
 }

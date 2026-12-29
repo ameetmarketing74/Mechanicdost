@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { currentUser } from '../auth.ts';
+import { currentUser, joinCode } from '../auth.ts';
 import { many, one, pool, tx } from '../db.ts';
 import { invalid, notFound } from '../errors.ts';
 import * as s from '../schemas.ts';
@@ -36,7 +36,7 @@ export async function fleetRoutes(app: FastifyInstance) {
   app.get('/fleet', async (request) => {
     const { fleet } = await ownFleet(request);
     const [drivers, preferred, past, summary] = await Promise.all([
-      many(pool, `select u.id, u.name, u.phone, v.registration from fleet_drivers fd join users u on u.id = fd.driver_id
+      many(pool, `select u.id, u.name, u.phone, u.firebase_uid is not null or u.phone_verified_at is not null as joined, v.registration from fleet_drivers fd join users u on u.id = fd.driver_id
         left join vehicles v on v.driver_id = u.id and v.fleet_id = fd.fleet_id and v.archived_at is null
         where fd.fleet_id = $1 order by u.name nulls last`, [fleet.id]),
       many(pool, `select u.id, u.name, m.garage_name, m.rating_avg, m.jobs_completed from preferred_mechanics p
@@ -61,9 +61,13 @@ export async function fleetRoutes(app: FastifyInstance) {
     return tx(async (db) => {
       const driver = await one(db,
         `insert into users (phone, name, roles) values ($1, $2, '{driver}')
-         on conflict (phone) do update set name = coalesce(users.name, excluded.name) returning id`, [body.phone, body.name]);
+         on conflict (phone) do update set name = coalesce(users.name, excluded.name)
+           returning id, name, firebase_uid is null and phone_verified_at is null and not roles && '{staff,owner,mechanic}' as waiting,
+             exists(select 1 from fleet_drivers where driver_id = users.id and fleet_id <> $3) or exists(select 1 from jobs where driver_id = users.id) as shared`, [body.phone, body.name, fleet.id]);
       await db.query('insert into fleet_drivers (fleet_id, driver_id) values ($1, $2) on conflict do nothing', [fleet.id, driver!.id]);
-      return driver;
+      // A driver who has not opened the app yet proves with this code that the number is theirs. Adding them again gives a new code.
+      // If the record already holds jobs or another owner's trucks, only the helpline may hand it over.
+      return { id: driver!.id, name: driver!.name, code: driver!.waiting && !driver!.shared ? await joinCode(db, driver!.id) : null };
     });
   });
 

@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 
 import 'api.dart';
+import 'google.dart';
 import 'session.dart';
 
 /// Notifications for when the app is closed. They need `google-services.json` from the owner's
@@ -27,19 +26,17 @@ class Push {
     return id;
   }
 
+  // Firebase is moving from tokens to installation IDs. Tokens stay the default and our server's field accepts both,
+  // so the two calls marked below can wait until the change is complete.
   Future<void> start() async {
-    if (kIsWeb) return;
-    try {
-      await Firebase.initializeApp();
-    } catch (_) {
-      return; // Firebase is not set up in this build.
-    }
+    if (!await firebaseReady()) return;
     _ready = true;
     final messaging = FirebaseMessaging.instance;
     _first = _job(await messaging.getInitialMessage());
     FirebaseMessaging.onMessageOpenedApp.listen((m) {
       if (_job(m) case final String id) _opened.add(id);
     });
+    // ignore: deprecated_member_use
     messaging.onTokenRefresh.listen((token) { if (session.signedIn) unawaited(_save(token)); });
     session.addListener(_register);
     await _register();
@@ -56,6 +53,7 @@ class Push {
     if (user == null) return;
     try {
       await FirebaseMessaging.instance.requestPermission();
+      // ignore: deprecated_member_use
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _save(token);
     } catch (_) {

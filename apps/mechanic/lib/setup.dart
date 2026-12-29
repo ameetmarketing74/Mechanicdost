@@ -64,7 +64,7 @@ class AboutForm extends StatefulWidget {
 }
 
 class _AboutFormState extends State<AboutForm> {
-  late final _name = TextEditingController(text: widget.profile['name'] as String?);
+  late final _name = TextEditingController(text: widget.profile['name'] as String? ?? session.googleName);
   late final _garage = TextEditingController(text: widget.profile['garage_name'] as String?);
   late final _bike = TextEditingController(text: plate(widget.profile['vehicle_number'] as String?));
   late String? _photo = widget.profile['photo_id'] as String?;

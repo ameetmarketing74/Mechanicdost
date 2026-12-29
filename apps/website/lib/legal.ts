@@ -9,18 +9,18 @@ interface Doc { title: string; description: string; sections: Section[] }
 export const LEGAL: Record<string, Record<Lang, Doc>> = {
   privacy: {
     en: { title: 'Privacy policy', description: 'What MechanicDost collects, why, who sees it and how to delete it.', sections: [
-      ['What we collect', 'Your name and mobile number, your truck numbers, the location you send when you ask for help, and the photos, voice notes, messages and bills of each job. Mechanics also give ID documents, their garage location and a UPI ID.'],
+      ['What we collect', 'Your name and mobile number, the email address of the Google account you sign in with, your truck numbers, the location you send when you ask for help, and the photos, voice notes, messages and bills of each job. Mechanics also give ID documents, their garage location and a UPI ID.'],
       ['When we use your location', 'Drivers: only when you ask for help, and until that job ends. Mechanics: while you are online, and all the way to a job you have accepted.'],
       ['Who can see it', 'The driver, the truck owner and the mechanic on a job see that job. Our support team sees jobs in order to help. Only our verification team sees ID documents. Anyone you give a live job link to can see that job until one day after it ends.'],
-      ['Companies that work for us', 'We use service providers for hosting, SMS, calls, notifications, maps and online payments. When you pay a bill online, Cashfree Payments gets the bill amount and the mobile number on the job, and you give your card, UPI or bank details to them, not to us. Each provider gets only what they need to do that work. We do not sell your data.'],
+      ['Companies that work for us', 'We use service providers for sign-in, hosting, SMS, calls, notifications, maps and online payments. Sign-in and notifications use Google Firebase. We never see your Google password. When you pay a bill online, Cashfree Payments gets the bill amount and the mobile number on the job, and you give your card, UPI or bank details to them, not to us. Each provider gets only what they need to do that work. We do not sell your data.'],
       ['How long we keep it', 'Travel positions are deleted 30 days after a job. Bills and payment records are kept as long as tax law requires.'],
       ['Your rights', 'You can see and correct your details in the app, take back your consent, and delete your account at any time. You can also complain to us, and then to the Data Protection Board of India.'],
     ] },
     hi: { title: 'निजता नीति', description: 'MechanicDost कौन सी जानकारी लेता है, क्यों लेता है, कौन देखता है और उसे कैसे हटाएं।', sections: [
-      ['हम क्या लेते हैं', 'आपका नाम और मोबाइल नंबर, ट्रक नंबर, मदद मांगते समय भेजी गई लोकेशन, और हर काम की फोटो, आवाज़, संदेश और बिल। मैकेनिक पहचान पत्र, गैराज की जगह और UPI आईडी भी देते हैं।'],
+      ['हम क्या लेते हैं', 'आपका नाम और मोबाइल नंबर, जिस Google खाते से साइन इन करते हैं उसका ईमेल, ट्रक नंबर, मदद मांगते समय भेजी गई लोकेशन, और हर काम की फोटो, आवाज़, संदेश और बिल। मैकेनिक पहचान पत्र, गैराज की जगह और UPI आईडी भी देते हैं।'],
       ['लोकेशन कब लेते हैं', 'ड्राइवर: सिर्फ मदद मांगने पर, उस काम के खत्म होने तक। मैकेनिक: ऑनलाइन रहने पर, और लिए हुए काम तक पहुंचने के रास्ते में।'],
       ['कौन देख सकता है', 'काम से जुड़े ड्राइवर, ट्रक मालिक और मैकेनिक उस काम को देखते हैं। मदद के लिए हमारी सपोर्ट टीम भी देखती है। पहचान पत्र सिर्फ जांच करने वाली टीम देखती है। जिसे आप लाइव लिंक भेजें, वह काम खत्म होने के एक दिन बाद तक देख सकता है।'],
-      ['हमारे लिए काम करने वाली कंपनियां', 'होस्टिंग, SMS, कॉल, नोटिफिकेशन, नक्शे और ऑनलाइन भुगतान के लिए हम दूसरी कंपनियों की सेवा लेते हैं। ऑनलाइन बिल चुकाने पर Cashfree Payments को बिल की रकम और काम से जुड़ा मोबाइल नंबर मिलता है, और कार्ड, UPI या बैंक की जानकारी आप उन्हीं को देते हैं, हमें नहीं। हर कंपनी को उतनी ही जानकारी मिलती है जितनी काम के लिए चाहिए। हम आपकी जानकारी बेचते नहीं हैं।'],
+      ['हमारे लिए काम करने वाली कंपनियां', 'साइन इन, होस्टिंग, SMS, कॉल, नोटिफिकेशन, नक्शे और ऑनलाइन भुगतान के लिए हम दूसरी कंपनियों की सेवा लेते हैं। साइन इन और नोटिफिकेशन Google Firebase से होते हैं। आपका Google पासवर्ड हम कभी नहीं देखते। ऑनलाइन बिल चुकाने पर Cashfree Payments को बिल की रकम और काम से जुड़ा मोबाइल नंबर मिलता है, और कार्ड, UPI या बैंक की जानकारी आप उन्हीं को देते हैं, हमें नहीं। हर कंपनी को उतनी ही जानकारी मिलती है जितनी काम के लिए चाहिए। हम आपकी जानकारी बेचते नहीं हैं।'],
       ['कब तक रखते हैं', 'रास्ते की लोकेशन काम के 30 दिन बाद हटा दी जाती है। बिल और भुगतान का रिकॉर्ड टैक्स कानून के हिसाब से रखा जाता है।'],
       ['आपके अधिकार', 'आप ऐप में अपनी जानकारी देख और सुधार सकते हैं, सहमति वापस ले सकते हैं और कभी भी खाता हटा सकते हैं। शिकायत पहले हमसे और फिर भारत के डेटा संरक्षण बोर्ड से कर सकते हैं।'],
     ] },
@@ -59,13 +59,13 @@ export const LEGAL: Record<string, Record<Lang, Doc>> = {
     en: { title: 'Delete your account', description: 'How to delete your MechanicDost or MechanicDost Partner account and what happens to your data.', sections: [
       ['In the app', 'Open MechanicDost or MechanicDost Partner, go to Profile and choose Delete account. Finish any open job first.'],
       ['Without the app', 'Call our helpline from your registered mobile number and ask us to delete the account. We check that the number is yours first.'],
-      ['What is deleted', 'Your name, mobile number, location, ID documents, profile photo and garage address.'],
+      ['What is deleted', 'Your name, mobile number, email address and sign-in, location, ID documents, profile photo and garage address.'],
       ['What is kept', 'Bills and payment records stay for as long as tax law requires, without your name or number in your account.'],
     ] },
     hi: { title: 'अपना खाता हटाएं', description: 'MechanicDost या MechanicDost Partner का खाता कैसे हटाएं और आपकी जानकारी का क्या होता है।', sections: [
       ['ऐप से', 'MechanicDost या MechanicDost Partner खोलें, प्रोफाइल में जाएं और खाता हटाएं चुनें। पहले चालू काम पूरा कर लें।'],
       ['बिना ऐप के', 'अपने रजिस्टर्ड मोबाइल नंबर से हेल्पलाइन पर कॉल करके खाता हटाने को कहें। हम पहले पक्का करते हैं कि नंबर आपका है।'],
-      ['क्या हटता है', 'आपका नाम, मोबाइल नंबर, लोकेशन, पहचान पत्र, प्रोफाइल फोटो और गैराज का पता।'],
+      ['क्या हटता है', 'आपका नाम, मोबाइल नंबर, ईमेल और साइन इन, लोकेशन, पहचान पत्र, प्रोफाइल फोटो और गैराज का पता।'],
       ['क्या रहता है', 'बिल और भुगतान का रिकॉर्ड टैक्स कानून के हिसाब से रहता है। खाते में आपका नाम या नंबर नहीं रहता।'],
     ] },
   },

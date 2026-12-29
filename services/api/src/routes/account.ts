@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { currentUser, deleteAccount, requestOtp, signOut, verifyOtp } from '../auth.ts';
+import { currentUser, deleteAccount, requestOtp, setPhone, signInGoogle, signOut, verifyOtp } from '../auth.ts';
+import { config } from '../config.ts';
 import { connectors, newStorageKey } from '../connectors/index.ts';
 import { many, one, pool, tx } from '../db.ts';
 import { conflict, invalid, notFound } from '../errors.ts';
@@ -24,6 +25,18 @@ export async function accountRoutes(app: FastifyInstance) {
     return { token: await verifyOtp(body.phone, body.code, body.app) };
   });
 
+  app.post('/auth/google', { config: { rateLimit: { max: 200, timeWindow: '10 minutes' } } }, async (request) => {
+    const body = z.object({ token: z.string().max(5000), app: z.enum(['driver', 'mechanic']) }).parse(request.body);
+    return { token: await signInGoogle(body.token, body.app) };
+  });
+  app.post('/me/phone', { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (request) => {
+    const user = await currentUser(request, undefined, true);
+    if (user.app === 'admin') throw invalid('staff_account');
+    const body = z.object({ phone: s.phone, code: z.string().regex(/^\d{6}$/).optional() }).parse(request.body);
+    await setPhone(user, body.phone, body.code);
+    return { ok: true };
+  });
+
   // CRM staff
   app.post('/auth/staff', { config: { rateLimit: { max: 50, timeWindow: '10 minutes' } } }, async (request) => {
     const body = z.object({ email: s.email, password: z.string().min(1).max(200) }).parse(request.body);
@@ -39,19 +52,21 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.get('/config', async () => {
     const row = (await one(pool, 'select helpline, wave_seconds, wave_radii_km from settings'))!;
-    return { helpline: row.helpline, waveSeconds: row.wave_seconds, radiiKm: row.wave_radii_km };
+    return { helpline: row.helpline, waveSeconds: row.wave_seconds, radiiKm: row.wave_radii_km,
+      login: { google: Boolean(config.firebaseProjectId), sms: config.smsLogin, test: config.testLogin } };
   });
 
   app.get('/me', async (request) => {
-    const user = await currentUser(request);
+    const user = await currentUser(request, undefined, true);
     const consent = await one(pool,
       `select granted from consents where user_id = $1 and purpose = 'service' order by id desc limit 1`, [user.id]);
     const fleet = await one(pool, 'select id, name, approval_limit_paise from fleets where owner_id = $1', [user.id]);
-    return { ...user, consented: consent?.granted ?? false, fleet: fleet ?? null };
+    const email = (await one(pool, 'select email from users where id = $1', [user.id]))!.email;
+    return { ...user, email, consented: consent?.granted ?? false, fleet: fleet ?? null };
   });
 
   app.patch('/me', async (request) => {
-    const user = await currentUser(request);
+    const user = await currentUser(request, undefined, true);
     const body = z.object({
       name: s.text(80).optional(), language: z.enum(['hi', 'en']).optional(),
       roles: z.array(z.enum(['driver', 'owner'])).max(2).optional(), pushToken: z.string().max(4096).nullable().optional(),
@@ -67,16 +82,19 @@ export async function accountRoutes(app: FastifyInstance) {
   });
 
   app.post('/me/consent', async (request) => {
-    const user = await currentUser(request);
+    const user = await currentUser(request, undefined, true);
     const body = z.object({ version: s.text(20), granted: z.boolean() }).parse(request.body);
     await pool.query(`insert into consents (user_id, purpose, version, granted) values ($1, 'service', $2, $3)`, [user.id, body.version, body.granted]);
     return { ok: true };
   });
 
   app.delete('/me', async (request) => {
-    const user = await currentUser(request);
+    const user = await currentUser(request, undefined, true);
     if (user.app === 'admin') throw invalid('staff_account');
+    const uid = (await one(pool, 'select firebase_uid from users where id = $1', [user.id]))!.firebase_uid;
     await tx((db) => deleteAccount(db, user.id));
+    // Our own record is already gone. If Google cannot be reached, the log says which sign-in to remove by hand.
+    if (uid) await connectors.accounts?.remove(uid).catch((error) => console.error('firebase account not removed', uid, error));
     return { ok: true };
   });
 

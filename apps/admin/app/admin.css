@@ -94,3 +94,4 @@ blockquote { margin: 0; padding: 10px 14px; background: var(--canvas); border-ra
   .desk > main { padding: 18px 14px 50px; } .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: 200px auto; } .login form { align-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.big-code { font-size: 32px; letter-spacing: 6px; }

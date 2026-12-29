@@ -36,7 +36,7 @@ cd apps/driver && flutter run                  # Android emulator reaches the AP
 cd apps/mechanic && flutter run
 ```
 
-The CRM opens with `admin@example.com` and the password `mechanicdost-demo`. In the apps, the login code is always `123456` while developing.
+The CRM opens with `admin@example.com` and the password `mechanicdost-demo`. In the apps, choose Continue with Google and type the number below followed by `@example.com`, for example `9811000010@example.com`. This test login exists only while `NODE_ENV` is not `production`. When `FIREBASE_PROJECT_ID` is set on your computer, add `TEST_LOGIN=on` to keep it.
 
 | Demo login | Who |
 | --- | --- |
@@ -60,6 +60,7 @@ node tools/screenshots/apps.mjs en screenshots b-repair              # one full 
 ## Rules the code keeps
 
 - Money is whole paise. Times are stored in UTC and shown in Indian time.
+- Drivers and mechanics sign in with Google and type their mobile number. Nobody has checked that number, so it never opens an existing record without a join code.
 - A mechanic sees the customer's number only while a job is open, and their live position is shared only on the way to a job.
 - Work cannot start without an approved estimate. A total more than 20% above the approved one needs a new approval, and one above the owner's limit needs the owner.
 - A job cannot be finished without a photo of the work, and a photo and bill for each part.

@@ -20,7 +20,7 @@ Highway breakdown help for Indian truck drivers: driver app, mechanic app, websi
 
 ## Rules
 - Node older than 22.18 needs `NODE_OPTIONS=--experimental-strip-types`.
-- Demo logins are in README; the local code is always 123456. Never put demo data in the Supabase database.
+- Demo logins are in README; in the apps use Continue with Google and `<number>@example.com` (test login, refused in production; needs `TEST_LOGIN=on` when `FIREBASE_PROJECT_ID` is set). Never put demo data in the Supabase database.
 - Typing with `adb shell input text` drops digits. Tap the phone's own keyboard instead (`.local/phone.py`, `num:`).
 - The test phone is a personal phone. Only touch the MechanicDost apps.
 - Money is whole paise. Prices, commission and timings are changed in the CRM, not in code.

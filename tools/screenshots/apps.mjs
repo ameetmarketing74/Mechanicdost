@@ -121,12 +121,24 @@ const scenes = {
     await o.tap('Trucks'); await o.settle(1200); await o.snap('trucks-and-drivers');
     await o.tap('HR 55 AB 1234'); await o.settle(1500); await o.snap('truck-papers'); await o.tap('Insurance'); await o.settle(700); await o.snap('paper'); await o.back();
     await o.tap('Service'); await o.settle(500); await o.snap('service-record'); await o.tap('Add a service'); await o.settle(700); await o.snap('add-a-service'); await o.back(); await o.tap('Repairs'); await o.settle(500); await o.snap('truck-repairs'); await o.back();
-    await o.tap('Add', { near: 'Drivers' }); await o.settle(500); await o.snap('add-driver'); await o.back();
+    await o.tap('Add', { near: 'Drivers' }); await o.settle(500); await o.snap('add-driver');
+    await o.tap('Name'); await o.type('Mahesh Gurjar'); await o.tap('Mobile number'); await o.type('9811000020'); await o.tap('Add driver'); await o.settle(1200); await o.snap('code-for-the-driver'); await o.tap('Done'); await o.settle(1000);
     await o.tap('Jobs'); await o.settle(1200); await o.snap('jobs'); await o.tap('Waiting for approval'); await o.settle(1500); await o.snap('approve'); await o.back();
     await o.tap('Costs'); await o.settle(1200); await o.snap('costs');
     await o.tap('Profile'); await o.settle(900); await o.snap('profile');
     await o.tap('Preferred mechanics'); await o.settle(1200); await o.snap('preferred-mechanics'); await o.back();
     await o.tap('Approval limit'); await o.snap('approval-limit');
+  },
+
+  /** A driver whose owner added them first: the app asks for the owner's code. */
+  async 'g-invited'() {
+    const call = async (path, body, token) => (await fetch(`${process.env.API_URL ?? 'http://localhost:4000'}/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) })).json();
+    const { token } = await call('/auth/google', { token: 'test:9811000001@example.com', app: 'driver' });
+    const { code } = await call('/fleet/drivers', { phone: '9811000021', name: 'Mahesh Gurjar' }, token);
+    const d = await phone('driver', 'g-invited');
+    await d.signIn('9811000021'); await d.settle(800);
+    await d.find('Code'); await d.tap('Code'); await d.type(code); await d.snap('owner-code');
+    await d.tap('Continue'); await d.settle(1500); await d.tap('I agree'); await d.settle(1500); await d.snap('home');
   },
 
   /** A new mechanic: consent, three set-up steps, documents. */

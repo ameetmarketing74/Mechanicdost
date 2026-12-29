@@ -4,6 +4,7 @@ export 'src/auth_flow.dart';
 export 'src/bill.dart';
 export 'src/chat.dart';
 export 'src/format.dart';
+export 'src/google.dart';
 export 'src/job.dart';
 export 'src/job_widgets.dart';
 export 'src/location.dart';

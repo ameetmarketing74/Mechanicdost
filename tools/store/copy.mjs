@@ -164,7 +164,7 @@ BUILD YOUR NAME
 • Short guides on good photos, fair pricing and highway safety.
 
 HOW TO JOIN
-1. Log in with your mobile number.
+1. Sign in with Google and add your mobile number.
 2. Add your garage, your skills, your tools and the trucks you know.
 3. Add a photo ID and an address proof. Jobs start after our team approves them.
 
@@ -229,7 +229,7 @@ Names, jobs, times and ratings in the pictures are examples.`,
 • सही फोटो, सही दाम और हाईवे सुरक्षा की छोटी सीख।
 
 कैसे जुड़ें
-1. मोबाइल नंबर से लॉगिन करें।
+1. Google से साइन इन करें और अपना मोबाइल नंबर डालें।
 2. गैराज, हुनर, औज़ार और जिन ट्रकों पर काम आता है वह जोड़ें।
 3. एक फोटो पहचान पत्र और पते का सबूत डालें। हमारी टीम की मंज़ूरी के बाद काम आने लगेगा।
 

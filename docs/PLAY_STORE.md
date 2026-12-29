@@ -48,19 +48,33 @@ Suggested category for both: Auto & Vehicles.
 2. Publish the website first: the privacy page and the account deletion page must open. See [CONNECT.md](CONNECT.md).
 3. Ask an accountant to check the bills and GST lines, because the mechanic listing mentions GST bills.
 4. Turn on live online payment with Cashfree ([CONNECT.md](CONNECT.md), part 9), because both listings say bills can be paid online. If the apps go out before that, take the online payment lines out first.
-5. Add a support email. It is public on the listing.
-6. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
-7. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
-8. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
+5. Finish Firebase ([CONNECT.md](CONNECT.md)), and add Google Play's own signing key fingerprint once the app is in Play Console. Without it, sign-in fails for people who install from Play.
+6. Connect SMS, because driver screenshot 4 and the driver video show the line "The owner is told in the app and by SMS".
+7. Prepare the reviewer's Google account, see below.
+8. Add a support email. It is public on the listing.
+9. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
+10. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
+11. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
+
+## Access for Google's reviewers
+
+People sign in with Google, so a test phone number does not work. Make one new Google account only for the review:
+
+1. Do not use a personal account, and leave 2-step verification off, so that no code is needed.
+2. Sign in to the driver app with it, add a mobile number and a truck.
+3. Sign in to the mechanic app with it, finish the profile, and approve its documents in the CRM. Otherwise reviewers cannot go online.
+4. For each app, write the email and password in Play Console, App content, App access. Add in English: "Tap Continue with Google and choose this account."
+5. Keep the account working after the review, because Google checks updates too. Never put the password in this repository.
 
 ## Data safety answers (draft)
 
-Based on the code today. Check it again after SMS, calls, maps and notifications are connected, because those services can add answers. All data is sent over HTTPS once the API has its real address, and people can ask for deletion in the app and on the website.
+Based on the code today. Check it again after SMS, calls and maps are connected, because those services can add answers. All data is sent over HTTPS once the API has its real address, and people can ask for deletion in the app and on the website.
 
 | Data | Driver app | Mechanic app | Why |
 | --- | --- | --- | --- |
 | Approximate and precise location | Yes | Yes | Find and reach the truck |
 | Name, phone number, user ID | Yes | Yes | Account, and contact during a job |
+| Email address (of the Google account) | Yes | Yes | Signing in, account help |
 | Address, other personal info (ID and address proof) | No | Yes | Checking mechanics |
 | Photos | Optional | Yes | Fault, work, bills, profile, truck papers, ID documents |
 | Contacts or other people's details (name, phone, truck number) | Optional, the owner's number | Optional, their own customers | Sending and keeping bills |
@@ -68,6 +82,8 @@ Based on the code today. Check it again after SMS, calls, maps and notifications
 | In-app messages | Optional | Optional | Chat during a job |
 | Purchase history (repairs and bills) | Yes | Yes | Job record, and whether a bill was paid online or in cash |
 | Other financial info (UPI ID, GST number, commission, expenses) | No | Yes | Paying the mechanic, bills, monthly account |
-| Device ID (notification token) | After Firebase | After Firebase | Job alerts |
+| Device or other IDs (notification token, Firebase installation ID) | Yes | Yes | Job alerts |
+
+For how people create an account, choose OAuth (Google). The app never gets the Google password. Firebase sign-in also records the IP address and app version for security, as Google lists in its [Play data disclosure](https://firebase.google.com/docs/android/play-data-disclosure).
 
 Drivers and mechanics see each other's details during a job because they asked for that job. Card, UPI and bank details for online payment are typed on Cashfree's page in the browser, not in the app. Cashfree gets the bill amount and the mobile number on the job. No advertising and no sale of data. The mechanic app also needs the foreground service (location) declaration, with a short screen recording.

@@ -56,6 +56,14 @@ const templates: Record<string, (d: Data) => { title: Text; body: Text }> = {
     title: { hi: 'भुगतान दर्ज', en: 'Payment recorded' },
     body: { hi: `₹${d.total} का भुगतान दर्ज हुआ।`, en: `A payment of ₹${d.total} was recorded.` },
   }),
+  paid_online: (d) => ({
+    title: { hi: 'ऑनलाइन भुगतान मिला', en: 'Paid online' },
+    body: { hi: `ग्राहक ने ₹${d.total} ऑनलाइन दे दिए। नकद न लें।`, en: `The customer paid ₹${d.total} online. Do not take cash.` },
+  }),
+  payment_refunded: (d) => ({
+    title: { hi: 'पैसे लौटाए गए', en: 'Payment refunded' },
+    body: { hi: `₹${d.total} का ऑनलाइन भुगतान ग्राहक को लौटाया गया।`, en: `The online payment of ₹${d.total} was returned to the customer.` },
+  }),
   bill_ready: (d) => ({
     title: { hi: 'बिल तैयार है', en: 'Your bill is ready' },
     body: { hi: `बिल ${d.number}: ₹${d.total}। ${d.link}`, en: `Bill ${d.number}: ₹${d.total}. ${d.link}` },

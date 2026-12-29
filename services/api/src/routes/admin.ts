@@ -277,8 +277,8 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/admin/money', async (request) => {
     await currentStaff(request, 'finance');
     const [dues, payments] = await Promise.all([
-      many(pool, `select l.mechanic_id, u.name, u.phone, sum(l.amount_paise) as due_paise, max(l.created_at) as last_entry
-        from commission_ledger l join users u on u.id = l.mechanic_id group by l.mechanic_id, u.name, u.phone order by due_paise desc`),
+      many(pool, `select l.mechanic_id, u.name, u.phone, sum(l.amount_paise) as due_paise, max(l.created_at) as last_entry, m.upi_id, m.gateway_vendor_id
+        from commission_ledger l join users u on u.id = l.mechanic_id join mechanic_profiles m on m.user_id = l.mechanic_id group by l.mechanic_id, u.name, u.phone, m.upi_id, m.gateway_vendor_id order by due_paise desc`),
       many(pool, `select p.*, j.number, m.name as mechanic_name from payments p join jobs j on j.id = p.job_id left join users m on m.id = j.mechanic_id order by p.created_at desc limit 200`),
     ]);
     return { dues, payments };
@@ -286,9 +286,10 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/admin/money/:id', async (request) => {
     const staff = await currentStaff(request, 'finance');
     const { id } = s.params.parse(request.params);
-    const b = z.object({ kind: z.enum(['settlement', 'adjustment']), amountPaise: z.number().int().refine((v) => v !== 0), note: s.text(300) }).parse(request.body);
+    const b = z.object({ kind: z.enum(['settlement', 'payout', 'adjustment']), amountPaise: z.number().int().refine((v) => v !== 0), note: s.text(300) }).parse(request.body);
     // A settlement is money received from the mechanic, so it always lowers what is due.
-    const amount = b.kind === 'settlement' ? -Math.abs(b.amountPaise) : b.amountPaise;
+    // A payout is money sent to the mechanic, so it lowers what the company owes.
+    const amount = b.kind === 'settlement' ? -Math.abs(b.amountPaise) : b.kind === 'payout' ? Math.abs(b.amountPaise) : b.amountPaise;
     await tx(async (db) => {
       await db.query('insert into commission_ledger (mechanic_id, kind, amount_paise, note, created_by) values ($1, $2, $3, $4, $5)', [id, b.kind, amount, b.note, staff.id]);
       await audit(db, staff.id, b.kind, 'mechanic', id, { amountPaise: amount, note: b.note });
@@ -374,6 +375,7 @@ export async function adminRoutes(app: FastifyInstance) {
       night_fee_paise: s.paise, visit_base_paise: s.paise, visit_per_km_paise: s.paise,
       night_start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), night_end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
       reapproval_bps: z.number().int().min(0).max(10_000), location_retention_days: z.number().int().min(1).max(365), helpline: z.string().max(20),
+      online_payments: z.boolean(), mechanic_payout: z.enum(['manual', 'split']),
     }).partial().parse(request.body);
     const entries = Object.entries(b);
     if (entries.length === 0) return { ok: true };

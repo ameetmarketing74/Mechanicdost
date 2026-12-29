@@ -329,18 +329,28 @@ export async function recordPayment(db: Db, job: Row, viewer: Viewer, user: User
     return;
   }
   // The mechanic's confirmation is what closes the money side and creates the commission due.
-  await move(db, job, ['completed'], 'paid');
+  await closeMoney(db, job);
+  for (const person of await customers(db, job)) await notify(db, person, 'payment_recorded', { jobId: job.id, total });
+}
+
+/** The commission on a job's bill, whichever way it is paid. */
+export async function commissionOf(db: Db, job: Row): Promise<number> {
   const s = await settings(db);
   const estimate = await one(db, `select labour_paise + visit_paise + night_paise as service from estimates where job_id = $1 and status = 'approved'`, [job.id]);
   // Commission is on service charges only: parts are passed on at the billed price.
   // A discount comes off the service charges first.
   const discount = (await one(db, 'select discount_paise from invoices where job_id = $1', [job.id]))!.discount_paise;
-  const commission = Math.round(Math.max(0, estimate!.service - discount) * s.commission_bps / 10_000);
+  return Math.round(Math.max(0, estimate!.service - discount) * s.commission_bps / 10_000);
+}
+
+export async function closeMoney(db: Db, job: Row): Promise<number> {
+  await move(db, job, ['completed'], 'paid');
+  const commission = await commissionOf(db, job);
   if (commission > 0) {
     await db.query(`insert into commission_ledger (mechanic_id, job_id, kind, amount_paise) values ($1, $2, 'commission', $3)`,
       [job.mechanic_id, job.id, commission]);
   }
-  for (const person of await customers(db, job)) await notify(db, person, 'payment_recorded', { jobId: job.id, total });
+  return commission;
 }
 
 async function confirmVisitFee(db: Db, job: Row, mechanic: boolean, user: User, method: string, reference?: string) {

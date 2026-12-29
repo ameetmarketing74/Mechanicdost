@@ -1,6 +1,6 @@
 # Connect MechanicDost to real services
 
-Do these in order. Steps 1 to 4 put the product online. Steps 5 to 9 make it ready for the public.
+Do these in order. Steps 1 to 4 put the product online. Steps 5 to 10 make it ready for the public.
 
 ## 1. Database
 
@@ -102,6 +102,34 @@ Play Console needs:
 - Coverage: the first three stretches cover Delhi to Jaipur.
 - Mechanics: approve ID documents and skills. A mechanic cannot go online before that.
 
-## 9. Legal
+## 9. Online payment with Cashfree
+
+Drivers and owners pay the bill of an app job on its web page, by UPI, card or net banking. Cash always stays available. Until the keys are set, customers pay the mechanic directly, as before. The keys belong in the settings of the server, for both the API and the worker. Never put them in the apps, the website, this repository or a chat.
+
+**Test first**
+
+1. In the Cashfree dashboard, switch to the test environment and create API keys under Developers.
+2. On the server set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_MODE=sandbox` and `PUBLIC_API_URL`, then restart the API and the worker.
+3. Under Developers, Webhooks, add `<PUBLIC_API_URL>/v1/webhooks/cashfree` with version `2026-01-01` and these events: success payment, failed payment, user dropped payment, refund.
+4. Pay a bill with [Cashfree's test details](https://www.cashfree.com/docs/payments/online/resources/sandbox-environment). It appears in the CRM under Payments, Online payments. Refund it there as well.
+
+**Go live**
+
+1. Under Developers, Whitelisting, add the website address. Cashfree looks for contact, terms and refund pages, and services with prices in rupees. The website has these pages, but the legal texts are drafts, see step 10.
+2. Put the production keys on the server, set `CASHFREE_MODE=production`, and add the same webhook in the production environment.
+3. Pay one small real bill and refund it.
+
+**The mechanic's share**
+
+Online money comes to the company. In the CRM, Settings, Online payments, choose how the mechanic's share travels:
+
+- We pay them and record it: the CRM shows what each mechanic is owed and their UPI ID. This is the default and needs nothing from Cashfree. The CRM records a payout but does not send money.
+- Cashfree Easy Split sends it: ask Cashfree to turn on Easy Split, add each mechanic as a vendor in their dashboard, and enter the vendor ID under Payments. A mechanic without a vendor ID stays on the first way.
+
+Ask Cashfree and an accountant which one fits your registration before going live. Holding other people's money can bring RBI payment aggregator rules and GST duties. In both ways the company carries Cashfree's fee.
+
+A payment notice that gets lost is not a problem: the worker asks Cashfree about every open payment until it ends. Visit fees for cancelled jobs and a mechanic's bills to their own customers are not paid online.
+
+## 10. Legal
 
 The privacy, terms, refund and deletion pages in `apps/website/lib/legal.ts` are drafts of how the product works today. A lawyer has to review them. Add the registered company, address and grievance officer.

@@ -24,7 +24,12 @@ class EarningsScreen extends StatelessWidget {
               Expanded(child: _Total(tr('इस महीने', 'This month'), e['month_paise'] as num)),
             ]),
             const SizedBox(height: 12),
-            Panel(color: due > 0 ? MdColors.marigoldSoft : MdColors.surface, border: due <= 0, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (due < 0) Panel(color: MdColors.greenSoft, border: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [Expanded(child: Text(tr('कंपनी से मिलने हैं', 'The company owes you'), style: textOf(context).titleMedium)), Text(money(-due), style: textOf(context).titleLarge)]),
+              const SizedBox(height: 4),
+              Text(tr('ग्राहकों के ऑनलाइन दिए पैसे, कमीशन काटकर। यह आपकी UPI आईडी पर आएंगे।', 'Money customers paid online, less commission. It is sent to your UPI ID.'), style: textOf(context).bodyMedium),
+            ]))
+            else Panel(color: due > 0 ? MdColors.marigoldSoft : MdColors.surface, border: due <= 0, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [Expanded(child: Text(tr('कमीशन बाकी', 'Commission due'), style: textOf(context).titleMedium)), Text(money(due), style: textOf(context).titleLarge)]),
               const SizedBox(height: 4),
               Text(tr('सिर्फ मज़दूरी और आने के खर्च पर लगता है, पार्ट्स पर नहीं। हमारी टीम इसे हर हफ्ते लेगी।', 'Charged on labour and visit fees only, never on parts. Our team collects it every week.'), style: textOf(context).bodyMedium),
@@ -32,16 +37,16 @@ class EarningsScreen extends StatelessWidget {
             const SizedBox(height: 12),
             MonthAccount(e['account'] as Json, (e['expenses'] as List).cast<Json>(), reload: reload),
             if (ledger.isNotEmpty) ...[
-              Heading(tr('कमीशन का हिसाब', 'Commission record')),
+              Heading(tr('कंपनी के साथ हिसाब', 'Account with the company')),
               Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Column(children: [
                 for (final (i, l) in ledger.indexed) ...[
                   if (i > 0) const Divider(),
                   Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Row(children: [
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(switch (l['kind']) { 'commission' => tr('काम ${l['number']}', 'Job ${l['number']}'), 'settlement' => tr('कमीशन दिया', 'Commission paid'), _ => tr('सुधार', 'Adjustment') }, style: textOf(context).bodyLarge),
+                      Text(switch (l['kind']) { 'commission' => tr('कमीशन, काम ${l['number']}', 'Commission, job ${l['number']}'), 'online' => tr('ऑनलाइन भुगतान, काम ${l['number']}', 'Paid online, job ${l['number']}'), 'refund' => tr('ग्राहक को लौटाया, काम ${l['number']}', 'Refunded, job ${l['number']}'), 'payout' => tr('आपको भेजे', 'Sent to you'), 'settlement' => tr('कमीशन दिया', 'Commission paid'), _ => tr('सुधार', 'Adjustment') }, style: textOf(context).bodyLarge),
                       Text([shortDate(parseTime(l['created_at'])!), if (l['note'] != null) l['note']].join(' · '), style: textOf(context).bodySmall),
                     ])),
-                    Text(money(l['amount_paise'] as num), style: textOf(context).titleMedium?.copyWith(color: (l['amount_paise'] as num) < 0 ? MdColors.green : MdColors.ink)),
+                    Text(money(-(l['amount_paise'] as num)), style: textOf(context).titleMedium?.copyWith(color: (l['amount_paise'] as num) < 0 ? MdColors.green : MdColors.ink)),
                   ])),
                 ],
               ])),

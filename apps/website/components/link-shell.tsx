@@ -8,7 +8,12 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 /** Frame and language for pages opened from an SMS link. Hindi first, one tap to English. */
 export function useLinkLanguage() {
   const [lang, setLang] = useState<Lang>('hi');
-  useEffect(() => { try { if (localStorage.getItem('lang') === 'en') setLang('en'); } catch { /* storage can be off */ } }, []);
+  useEffect(() => { try {
+    // Our apps add the language the person already uses.
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked === 'hi' || asked === 'en') localStorage.setItem('lang', asked);
+    if (localStorage.getItem('lang') === 'en') setLang('en');
+  } catch { /* storage can be off */ } }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const change = () => setLang((l) => { const next = l === 'hi' ? 'en' : 'hi'; try { localStorage.setItem('lang', next); } catch { /* storage can be off */ } return next; });
   return { lang, t: (hi: string, en: string) => (lang === 'hi' ? hi : en), change };

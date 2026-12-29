@@ -34,6 +34,7 @@ class ApiException implements Exception {
         'wrong_status' => tr('काम आगे बढ़ चुका है। स्क्रीन अपडेट हो रही है।', 'The job has moved on. Refreshing.'),
         'invalid_input' => tr('कुछ जानकारी सही नहीं है। फिर देखें।', 'Some details are not right. Please check.'),
         'bill_paid' => tr('इस बिल का भुगतान दर्ज हो चुका है।', 'This bill already has a payment.'),
+        'payout_due' => tr('कंपनी से आपके पैसे आने बाकी हैं। पहले वे मिल जाने दें।', 'The company still owes you money. Wait until it has been paid.'),
         'no_bill' => tr('बिल अभी तैयार नहीं है।', 'The bill is not ready yet.'),
         'discount_too_big' => tr('छूट बिल से ज़्यादा है।', 'The discount is more than the bill.'),
         'gstin_required' => tr('पहले प्रोफाइल में GST नंबर जोड़ें।', 'Add your GST number in Profile first.'),

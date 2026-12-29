@@ -33,6 +33,9 @@ Uri billUpi(Json bill) => Uri(scheme: 'upi', host: 'pay', queryParameters: {
       'pa': bill['upi_id'] as String, 'pn': '${(bill['seller'] as Json)['name']}', 'am': ((bill['total_paise'] as int) / 100).toStringAsFixed(2), 'cu': 'INR', 'tn': '${bill['number']}',
     });
 
+/// Opens the bill's page, which goes straight on to the payment. The phone's browser hands over to any UPI app.
+Future<bool> payOnline(Json bill) => launchUrl(Uri.parse('${bill['link']}?pay=1&lang=${tr('hi', 'en')}'), mode: LaunchMode.externalApplication).catchError((_) => false);
+
 /// The bill as it would look on paper. It is also what gets shared as a picture, so Hindi names come out right.
 class BillPaper extends StatelessWidget {
   const BillPaper(this.bill, {super.key});
@@ -43,7 +46,7 @@ class BillPaper extends StatelessWidget {
     final small = textOf(context).bodySmall;
     final gst = bill['gst_bps'] as int, gstPaise = bill['gst_paise'] as int;
     final until = parseTime(bill['warranty_until']);
-    final (stamp, color) = bill['void'] == true ? (tr('रद्द', 'CANCELLED'), MdColors.muted) : bill['paid'] == true ? (tr('भुगतान हो गया', 'PAID'), MdColors.green) : (tr('बाकी', 'DUE'), MdColors.red);
+    final (stamp, color) = bill['void'] == true ? (tr('रद्द', 'CANCELLED'), MdColors.muted) : bill['refunded'] == true ? (tr('पैसे लौटाए', 'REFUNDED'), MdColors.muted) : bill['paid'] == true ? (tr('भुगतान हो गया', 'PAID'), MdColors.green) : (tr('बाकी', 'DUE'), MdColors.red);
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: MdColors.line)),
       clipBehavior: Clip.antiAlias,

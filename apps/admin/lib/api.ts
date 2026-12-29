@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   too_many_requests: 'Too many tries. Wait 10 minutes.', mechanic_unavailable: 'This mechanic is no longer free.',
   wrong_status: 'The job has moved on. The page now shows the latest state.', already_reviewed: 'Someone else reviewed this already.', already_resolved: 'This is already resolved.',
   vehicle_has_open_job: 'This truck already has an open job.', invalid_input: 'Some details are not right. Check the form.', own_account: 'You cannot change your own access.',
+  already_refunded: 'This payment is already being refunded.', online_off: 'Online payment is not connected.', gateway_down: 'The payment gateway did not answer. Try again.',
   mechanic_busy: 'This mechanic already has a job.', reason_required: 'Give a reason.', not_found: 'This record no longer exists.',
 };
 export class ApiError extends Error {

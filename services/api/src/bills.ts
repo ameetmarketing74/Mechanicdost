@@ -1,3 +1,4 @@
+import { connectors } from './connectors/index.ts';
 import { many, one, type Db, type Row } from './db.ts';
 import { conflict, forbidden, invalid } from './errors.ts';
 import { addEvent } from './events.ts';
@@ -70,9 +71,13 @@ export async function makeOwnBill(db: Db, mechanicId: string, b: OwnBill): Promi
 }
 
 const BILL = `select i.*, j.number as job_number, j.fault, j.status as job_status, j.completed_at, u.name as seller_name, u.phone as seller_phone, m.garage_name, m.address, m.upi_id,
-    coalesce(p.mechanic_confirmed_at, i.paid_at) as money_at, coalesce(p.method, i.paid_method) as money_method, p.payer_confirmed_at
-  from invoices i join mechanic_profiles m on m.user_id = i.mechanic_id join users u on u.id = i.mechanic_id
-  left join jobs j on j.id = i.job_id left join payments p on p.job_id = i.job_id and p.kind = 'job'`;
+    coalesce(p.mechanic_confirmed_at, i.paid_at) as money_at, coalesce(p.method, i.paid_method) as money_method, p.payer_confirmed_at, st.online_payments, o.refund_status
+  from invoices i cross join settings st join mechanic_profiles m on m.user_id = i.mechanic_id join users u on u.id = i.mechanic_id
+  left join jobs j on j.id = i.job_id left join payments p on p.job_id = i.job_id and p.kind = 'job'
+  left join lateral (select refund_status from online_orders where invoice_id = i.id and status = 'paid' and needs_review is null limit 1) o on true`;
+
+/** Online payment is for app jobs, once the customer has confirmed the work and nobody has said they paid. */
+const canPayOnline = (b: Row) => Boolean(connectors.gateway) && b.online_payments && b.job_id !== null && b.job_status === 'completed' && b.void_at === null && b.money_at === null && b.payer_confirmed_at === null && b.total_paise >= 100;
 
 /** What anyone holding the bill may see. Phone numbers appear only on a mechanic's own bills. */
 function view(b: Row) {
@@ -89,7 +94,9 @@ function view(b: Row) {
     warranty_days: b.warranty_days,
     warranty_until: b.warranty_days > 0 && from ? new Date(from.getTime() + b.warranty_days * 86_400_000) : null,
     paid, paid_method: paid ? b.money_method : null, paid_at: b.money_at, payer_confirmed: b.payer_confirmed_at !== null, void: b.void_at !== null,
-    upi_id: paid || b.void_at ? null : b.upi_id,
+    // With online payment on, app jobs are paid there or in cash, so the mechanic's own UPI ID is not shown.
+    online: canPayOnline(b), refunded: b.refund_status === 'done',
+    upi_id: paid || b.void_at || canPayOnline(b) ? null : b.upi_id,
   };
 }
 export type Bill = ReturnType<typeof view>;

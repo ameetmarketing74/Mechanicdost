@@ -2,6 +2,7 @@ import { createSign, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { config } from '../config.ts';
+import { cashfree, testGateway, type GatewayConnector } from './gateway.ts';
 
 /**
  * Every outside service sits behind one of these interfaces. To connect a provider,
@@ -143,12 +144,15 @@ function firebasePush(serviceAccount: { project_id: string; client_email: string
 
 export const connectors: {
   sms: SmsConnector; voice: VoiceConnector; push: PushConnector; maps: MapsConnector; storage: StorageConnector;
+  /** Missing until its keys are set. Then people pay the mechanic directly, as before. */
+  gateway?: GatewayConnector;
 } = {
   sms: logSms,
   voice: logVoice,
   push: config.fcmServiceAccount ? firebasePush(JSON.parse(config.fcmServiceAccount)) : logPush,
   maps: config.googleMapsKey ? googleMaps : approximateMaps,
   storage: diskStorage,
+  gateway: config.cashfree ? cashfree(config.cashfree.appId, config.cashfree.secret, config.cashfree.mode) : config.production ? undefined : testGateway(),
 };
 
 /** Login codes must reach real phones, so production refuses to run on the test SMS connector. */

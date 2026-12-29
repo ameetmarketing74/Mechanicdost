@@ -98,10 +98,12 @@ export async function deleteAccount(db: Db, userId: string) {
     `select 1 from jobs where (driver_id = $1 or mechanic_id = $1)
        and status not in ('paid', 'closed', 'cancelled', 'tow_required') limit 1`, [userId]);
   if (open.length > 0) throw invalid('open_job');
+  // Money from online payments that the company still has to pass on.
+  if (((await one(db, 'select sum(amount_paise) as paise from commission_ledger where mechanic_id = $1', [userId]))?.paise ?? 0) < 0) throw invalid('payout_due');
   // Job and invoice records stay for accounts; the person is no longer identifiable from the user row.
   await db.query(
     `update users set phone = 'deleted:' || id, name = null, push_token = null, deleted_at = now() where id = $1`, [userId]);
-  await db.query('update mechanic_profiles set online = false, base = null, last_location = null, upi_id = null, address = null, gstin = null where user_id = $1', [userId]);
+  await db.query('update mechanic_profiles set online = false, base = null, last_location = null, upi_id = null, address = null, gstin = null, gateway_vendor_id = null where user_id = $1', [userId]);
   await db.query('delete from mechanic_expenses where mechanic_id = $1', [userId]);
   await db.query('delete from bill_shares where sent_by = $1 or to_user = $1', [userId]);
   await db.query('delete from vehicle_papers where vehicle_id in (select id from vehicles where created_by = $1 and fleet_id is null)', [userId]);

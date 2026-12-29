@@ -2,12 +2,14 @@ import { many, one, pool, tx } from './db.ts';
 import { customers, nextWave } from './dispatch.ts';
 import { addEvent } from './events.ts';
 import { notify, notifyDispatchers, sendDue } from './notify.ts';
+import { checkOrders } from './payments.ts';
 
 /** Short tick: alert waves and outgoing messages. Safe to run in several processes. */
 export async function tick() {
   const due = await many(pool,
     `select id from jobs where status = 'matching' and (wave_ends_at is null or wave_ends_at <= now()) order by created_at limit 50`);
   await Promise.all(due.map((job) => nextWave(job.id).catch((error) => console.error('wave failed', job.id, error))));
+  await checkOrders();
   await sendDue();
 }
 

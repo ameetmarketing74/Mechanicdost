@@ -12,4 +12,5 @@ export const notFound = () => new AppError(404, 'not_found');
 export const forbidden = () => new AppError(403, 'forbidden');
 export const conflict = (code: string) => new AppError(409, code);
 export const gone = () => new AppError(410, 'link_expired');
+export const unavailable = (code: string) => new AppError(503, code);
 export const invalid = (code: string) => new AppError(422, code);

@@ -15,6 +15,7 @@ const [, , language = 'en', out = 'screenshots', ...only] = process.argv;
 const hi = language === 'hi';
 const picture = (name) => join(ROOT, 'services/api/demo', `${name}.jpg`);
 const URLS = { driver: 'http://localhost:3101', mechanic: 'http://localhost:3102' };
+const online = hi ? /^₹.*ऑनलाइन दें$/ : /^Pay ₹.*online$/;
 const approve = hi ? /^₹.*मंज़ूर$/ : /^Approve ₹/;
 
 const browser = await launch();
@@ -80,9 +81,11 @@ const scenes = {
     await d.settle(1500); await d.scroll(500); await d.snap('bill-to-pay'); await d.tap('Open the bill'); await d.settle(1000); await d.snap('full-bill'); await d.back();
     await d.tap('Send the bill to the owner'); await d.settle(900); await d.snap('send-bill-to-owner'); await d.tap('Send to the owner'); await d.settle(1500); await d.snap('sent-to-owner'); await d.scroll(-1500);
     await d.tap('Pay now'); await d.settle(800); await d.snap('pay');
-    await m.find('Collect the payment', { timeout: 30000 }); await m.settle(1500); await m.tap('Collect the payment'); await m.settle(800); await m.snap('collect');
-    await d.tap('I have paid by UPI'); await d.settle(1500); await d.snap('paid');
-    await m.tap('Got UPI'); await m.snap('money-received'); await m.tap('Yes, received'); await m.settle(1800); await m.snap('job-complete');
+    const checkout = d.page.context().waitForEvent('page'); await d.tap(online); const bank = await checkout;
+    await bank.getByRole('button', { name: hi ? 'भुगतान हो गया' : 'It worked' }).waitFor({ timeout: 20000 });
+    await m.find('Collect the payment', { timeout: 30000 }); await m.settle(1500); await m.tap('Collect the payment'); await m.settle(1500); await m.snap('collect');
+    await bank.getByRole('button', { name: hi ? 'भुगतान हो गया' : 'It worked' }).click(); await bank.getByText(hi ? 'मैकेनिक को बता दिया गया है।' : 'The mechanic has been told.').waitFor({ timeout: 20000 }); await bank.close();
+    await m.find(/नकद न लें|Do not take cash/, { timeout: 20000 }); await m.snap('money-received'); await m.tap('Done'); await m.settle(1800); await m.snap('job-complete');
     await d.find('Rate the mechanic', { timeout: 30000 }); await d.tap('Rate the mechanic'); await d.tap('5/5');
     await d.settle(500); await d.snap('rate'); await d.tap('Submit'); await d.settle(1800); await d.snap('finished');
     await d.scroll(700); await d.snap('warranty'); await d.scroll(2600); await d.snap('timeline');

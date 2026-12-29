@@ -54,7 +54,7 @@ class _Tile extends StatelessWidget {
         Text([bill['number'], if (bill['registration'] != null) plate(bill['registration'] as String), shortDate(parseTime(bill['issued_at'])!)].join(' · '), style: textOf(context).bodySmall),
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          if (bill['void'] == true) Tag.quiet(tr('रद्द', 'Cancelled')) else if (bill['paid'] == true) Tag(bill['paid_method'] == 'cash' ? tr('नकद मिला', 'Paid in cash') : bill['paid_method'] == 'upi' ? tr('UPI मिला', 'Paid by UPI') : tr('पूरा', 'Settled'), icon: Icons.check_rounded) else Tag.warn(tr('पैसे बाकी', 'Payment due')),
+          if (bill['void'] == true) Tag.quiet(tr('रद्द', 'Cancelled')) else if (bill['refunded'] == true) Tag.quiet(tr('लौटाया गया', 'Refunded')) else if (bill['paid'] == true) Tag(bill['paid_method'] == 'cash' ? tr('नकद मिला', 'Paid in cash') : bill['paid_method'] == 'online' ? tr('ऑनलाइन मिला', 'Paid online') : bill['paid_method'] == 'upi' ? tr('UPI मिला', 'Paid by UPI') : tr('पूरा', 'Settled'), icon: Icons.check_rounded) else Tag.warn(tr('पैसे बाकी', 'Payment due')),
           if (bill['job_id'] != null) Tag.quiet(tr('ऐप का काम', 'App job')),
         ]),
       ]));

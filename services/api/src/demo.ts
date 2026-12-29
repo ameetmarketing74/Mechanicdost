@@ -100,7 +100,7 @@ export async function seedDemo() {
     }
     throw new Error('demo job found no mechanic');
   }
-  async function progress(jobId: string, di: number, mi: number, until: 'arrived' | 'estimate' | 'repair' | 'done' | 'paid', labour: number, part?: [string, number]) {
+  async function progress(jobId: string, di: number, mi: number, until: 'arrived' | 'estimate' | 'repair' | 'done' | 'paid', labour: number, part?: [string, number], online?: 'paid' | 'twice') {
     const d = drivers[di]!, m = mechanics[mi]!;
     await m('POST', `/jobs/${jobId}/travel`);
     await m('POST', `/jobs/${jobId}/arrive`, { code: (await d('GET', `/jobs/${jobId}`)).arrival_code });
@@ -118,6 +118,13 @@ export async function seedDemo() {
     await m('POST', `/jobs/${jobId}/bill`, { warrantyDays: 30, ...(labour > 1000 && { discountPaise: 10_000 }), ...(mi === 0 && { gstBps: 1800 }) });
     await d('POST', `/jobs/${jobId}/confirm`);
     if (until === 'done') return;
+    if (online) {
+      const visitor = caller()(''), { token } = (await d('GET', `/jobs/${jobId}`)).invoice;
+      const { orderId } = await visitor('POST', `/public/bills/${token}/pay`);
+      if (online === 'twice') await m('POST', `/jobs/${jobId}/pay`, { method: 'cash' });
+      await visitor('POST', `/public/test-payments/${orderId}`);
+      return;
+    }
     await owner('POST', `/jobs/${jobId}/pay`, { method: 'upi', reference: 'DEMO' });
     await m('POST', `/jobs/${jobId}/pay`, { method: 'upi' });
   }
@@ -133,13 +140,14 @@ export async function seedDemo() {
   for (const [i, [d, fault, lat, lng, landmark, labour, part]] of past.entries()) {
     const id = await raise(d, fault, lat, lng, landmark);
     const m = await take(id);
-    await progress(id, d, m, 'paid', labour, part);
+    await progress(id, d, m, 'paid', labour, part, i === 4 || i === 7 || i === 8 ? 'paid' : i === 5 ? 'twice' : undefined);
     await drivers[d]!('POST', `/jobs/${id}/rate`, { score: i % 4 === 3 ? 4 : 5, details: { punctuality: 5, price: 4, quality: 5 }, comment: 'समय पर आए, काम अच्छा किया' });
     const days = 1.3 * (past.length - i), wait = 24 + (i * 13) % 40;
     await pool.query(`update jobs set created_at = now() - make_interval(secs => $2), accepted_at = now() - make_interval(secs => $2 - 120),
         arrived_at = now() - make_interval(secs => $2 - $3 * 60), completed_at = now() - make_interval(secs => $2 - $3 * 60 - 4000), night = $4 where id = $1`, [id, days * 86400, wait, i % 2 === 0]);
     await pool.query('update invoices set issued_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
     await pool.query('update commission_ledger set created_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
+    await pool.query('update online_orders set paid_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
     await pool.query('update payments set mechanic_confirmed_at = (select completed_at from jobs where id = $1), created_at = (select completed_at from jobs where id = $1) where job_id = $1', [id]);
   }
   const [disputed] = await drivers[3]!('GET', '/jobs');

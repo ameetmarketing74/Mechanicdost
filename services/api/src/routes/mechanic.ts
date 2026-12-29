@@ -125,22 +125,22 @@ export async function mechanicRoutes(app: FastifyInstance) {
       many(pool,
         `select to_char(d, 'YYYY-MM-DD') as day, coalesce(sum(p.amount_paise), 0) as paise, count(p.id) as jobs
          from generate_series((now() at time zone 'Asia/Kolkata')::date - 6, (now() at time zone 'Asia/Kolkata')::date, interval '1 day') d
-         left join (select p.* from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.mechanic_confirmed_at is not null) p
+         left join (select p.* from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.mechanic_confirmed_at is not null and p.refunded_at is null) p
            on (p.mechanic_confirmed_at at time zone 'Asia/Kolkata')::date = d::date group by d order by d`, [user.id]),
       one(pool,
         `select coalesce(sum(amount_paise) filter (where day = today), 0) as today_paise,
            coalesce(sum(amount_paise) filter (where day > today - 7), 0) as week_paise,
            coalesce(sum(amount_paise) filter (where date_trunc('month', day) = date_trunc('month', today)), 0) as month_paise
          from (select p.amount_paise, (p.mechanic_confirmed_at at time zone 'Asia/Kolkata')::date as day, (now() at time zone 'Asia/Kolkata')::date as today
-           from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.mechanic_confirmed_at is not null) x`, [user.id]),
+           from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.mechanic_confirmed_at is not null and p.refunded_at is null) x`, [user.id]),
       many(pool, `select l.kind, l.amount_paise, l.note, l.created_at, j.number from commission_ledger l left join jobs j on j.id = l.job_id
         where l.mechanic_id = $1 order by l.id desc limit 50`, [user.id]),
       many(pool, 'select score, comment, created_at from ratings where to_user = $1 order by created_at desc limit 20', [user.id]),
       // This month's account: app jobs and own customers, less commission and expenses.
       one(pool, `with month as (select date_trunc('month', now() at time zone 'Asia/Kolkata') as start)
-        select (select coalesce(sum(p.amount_paise), 0) from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.mechanic_confirmed_at at time zone 'Asia/Kolkata' >= start) as app_paise,
+        select (select coalesce(sum(p.amount_paise), 0) from payments p join jobs j on j.id = p.job_id where j.mechanic_id = $1 and p.refunded_at is null and p.mechanic_confirmed_at at time zone 'Asia/Kolkata' >= start) as app_paise,
           (select coalesce(sum(total_paise), 0) from invoices where mechanic_id = $1 and job_id is null and void_at is null and paid_at at time zone 'Asia/Kolkata' >= start) as own_paise,
-          (select coalesce(sum(amount_paise), 0) from commission_ledger where mechanic_id = $1 and kind = 'commission' and created_at at time zone 'Asia/Kolkata' >= start) as commission_paise,
+          (select coalesce(sum(amount_paise), 0) from commission_ledger l where mechanic_id = $1 and kind = 'commission' and not exists (select 1 from commission_ledger r where r.job_id = l.job_id and r.kind = 'refund') and created_at at time zone 'Asia/Kolkata' >= start) as commission_paise,
           (select coalesce(sum(amount_paise), 0) from mechanic_expenses where mechanic_id = $1 and spent_on >= start) as expense_paise from month`, [user.id]),
       many(pool, `select id, kind, amount_paise, to_char(spent_on, 'YYYY-MM-DD') as spent_on, note from mechanic_expenses where mechanic_id = $1 order by spent_on desc, created_at desc limit 50`, [user.id]),
     ]);

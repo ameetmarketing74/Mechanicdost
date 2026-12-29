@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Page, Search, Table, Tabs, Tag } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { useMe } from '@/lib/me';
-import { SENT_AS } from '@/lib/names';
+import { METHOD, SENT_AS } from '@/lib/names';
 
 const thisMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7);
 
@@ -22,7 +22,7 @@ export default function Bills() {
     <Table head={['Bill', 'Truck', 'Customer', 'Mechanic', 'Total', 'Status', 'Warranty', 'Date']} rows={data} empty="No bills match.">{(b) => <tr key={b.id}>
       <td><a href={b.link} target="_blank" rel="noreferrer">{b.number}</a><br /><small>Job <Link href={`/jobs/${b.job_id}`}>{b.job_number}</Link></small></td><td>{plate(b.registration)}</td><td>{b.buyer_name ?? '–'}</td><td>{b.mechanic_name}<br /><small>{b.garage_name}</small></td>
       <td className="num">{money(b.total_paise)}{b.discount_paise > 0 && <><br /><small>{money(b.discount_paise)} off</small></>}{b.gst_bps > 0 && <><br /><small>GST {b.gst_bps / 100}%</small></>}</td>
-      <td><Tag tone={b.paid_at ? 'good' : 'warn'}>{b.paid_at ? `Paid by ${b.paid_method === 'upi' ? 'UPI' : 'cash'}` : 'Due'}</Tag>{b.sent_as && <><br /><small>{b.settled_at ? 'Owner has settled' : SENT_AS[b.sent_as]}</small></>}</td>
+      <td><Tag tone={b.paid_at ? 'good' : 'warn'}>{b.paid_at ? `Paid by ${METHOD[b.paid_method]}` : 'Due'}</Tag>{b.sent_as && <><br /><small>{b.settled_at ? 'Owner has settled' : SENT_AS[b.sent_as]}</small></>}</td>
       <td>{b.warranty_days ? `${b.warranty_days} days` : '–'}</td><td>{day(b.issued_at)}</td></tr>}</Table>
   </Page>;
 }

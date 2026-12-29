@@ -24,5 +24,10 @@ export const config = {
   /** One test number for the Play Store reviewer, as `+91XXXXXXXXXX:123456`. Remove it after the review. */
   reviewLogin: env.REVIEW_LOGIN?.split(':') as [phone: string, code: string] | undefined,
   googleMapsKey: env.GOOGLE_MAPS_KEY,
+  /** Public address of this API, for payment notices from the gateway. */
+  publicApiUrl: env.PUBLIC_API_URL?.replace(/\/$/, ''),
+  /** Cashfree. Keep both keys on the server only. */
+  cashfree: env.CASHFREE_APP_ID && env.CASHFREE_SECRET_KEY
+    ? { appId: env.CASHFREE_APP_ID, secret: env.CASHFREE_SECRET_KEY, mode: env.CASHFREE_MODE === 'production' ? 'production' as const : 'sandbox' as const } : undefined,
   fcmServiceAccount: env.FCM_SERVICE_ACCOUNT, // service-account JSON
 };

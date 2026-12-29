@@ -5,7 +5,7 @@ import { JobMap } from '@md/web/map';
 import { useParams } from 'next/navigation';
 import { Button, Card, MediaList, Page, Table, Tag, useDialog } from '@/components/ui';
 import { send, useApi } from '@/lib/api';
-import { CLASSES, DISPUTE, EVENTS, FLAGS, MEDIA, STATUS } from '@/lib/names';
+import { CLASSES, DISPUTE, EVENTS, FLAGS, MEDIA, METHOD, STATUS } from '@/lib/names';
 import { useMe } from '@/lib/me';
 
 export default function JobPage() {
@@ -49,7 +49,7 @@ export default function JobPage() {
         <Card title="People"><dl className="facts wide"><div><dt>Driver</dt><dd>{job.driver?.name ?? 'Driver'}<br /><a href={`tel:${job.driver?.phone ?? job.caller_phone}`}>{job.driver?.phone ?? job.caller_phone}</a></dd></div>
           {job.mechanic && <div><dt>Mechanic</dt><dd>{job.mechanic.name}<br /><a href={`tel:${job.mechanic.phone}`}>{job.mechanic.phone}</a></dd></div>}
           {['accepted', 'en_route'].includes(job.status) && <div><dt>Arrival code</dt><dd>{job.arrival_code}</dd></div>}
-          {job.payments.map((p: any) => <div key={p.id}><dt>{p.kind === 'visit_fee' ? 'Visit fee' : 'Payment'}</dt><dd>{money(p.amount_paise)} by {p.method === 'upi' ? 'UPI' : 'cash'}<br /><small>{p.payer_confirmed_at ? 'Customer confirmed' : 'Customer not confirmed'}, {p.mechanic_confirmed_at ? 'mechanic confirmed' : 'mechanic not confirmed'}</small></dd></div>)}</dl></Card>
+          {job.payments.map((p: any) => <div key={p.id}><dt>{p.kind === 'visit_fee' ? 'Visit fee' : 'Payment'}</dt><dd>{money(p.amount_paise)} by {METHOD[p.method]}<br /><small>{p.refunded_at ? 'Refunded to the customer' : p.method === 'online' ? 'Confirmed by Cashfree' : <>{p.payer_confirmed_at ? 'Customer confirmed' : 'Customer not confirmed'}, {p.mechanic_confirmed_at ? 'mechanic confirmed' : 'mechanic not confirmed'}</>}</small></dd></div>)}</dl></Card>
         <Card title="Timeline"><ol className="timeline">{job.events.map((e: any, i: number) => <li key={i} className={e.type === 'emergency' || e.type === 'no_supply' ? 'bad' : ''}><span>{EVENTS[e.type] ?? e.type}{e.actor && <small>{e.actor}</small>}</span><time>{dateTime(e.created_at)}</time></li>)}</ol></Card>
       </div>
     </div>

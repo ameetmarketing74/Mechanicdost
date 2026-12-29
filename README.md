@@ -64,6 +64,8 @@ node tools/screenshots/apps.mjs en screenshots b-repair              # one full 
 - Work cannot start without an approved estimate. A total more than 20% above the approved one needs a new approval, and one above the owner's limit needs the owner.
 - A job cannot be finished without a photo of the work, and a photo and bill for each part.
 - A bill for an app job copies the approved estimate, so it can be lower but never higher. It is locked once a payment is recorded. A mechanic's own bills are cancelled, never deleted, and the CRM does not show them.
+- A bill is paid online only when Cashfree's server confirms the amount to ours. What the browser says is never trusted. Cash and online payment of the same bill cannot both count: the later online one is held for a refund in the CRM.
+- A positive balance means the mechanic owes the company commission. A negative one means the company owes the mechanic their share of online payments.
 - GST is inside the prices and appears only when the mechanic has a GSTIN. Commission is on labour, visit and night fee, less any discount.
 - Under warranty, the first alert goes only to the mechanic who did the repair, and their labour and visit are free.
 - Prices, commission, alert timing and night hours are changed in the CRM, not in code.

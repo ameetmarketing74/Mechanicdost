@@ -400,7 +400,7 @@ class PayScreen extends StatelessWidget {
     final amount = fee?['amount_paise'] as int? ?? job.amount;
     final upi = job.mechanic?['upi_id'] as String?;
     final link = upi == null ? null : upiLink(job, amount);
-    final sent = (fee ?? job.payment('job'))?['payer_confirmed_at'] != null;
+    final sent = (fee ?? job.payment('job'))?['payer_confirmed_at'] != null, online = fee == null && job.invoice?['online'] == true;
     Future<void> pay(String method) async {
       await session.api.post('/jobs/${job.id}/pay', {'method': method});
       if (context.mounted) Navigator.pop(context);
@@ -408,7 +408,13 @@ class PayScreen extends StatelessWidget {
     return MdPage(
       title: tr('भुगतान', 'Payment'),
       bottom: sent ? null : Column(mainAxisSize: MainAxisSize.min, children: [
-        ActionButton(label: tr('UPI से भुगतान कर दिया', 'I have paid by UPI'), action: link == null ? null : () => pay('upi')),
+        if (online) ActionButton(label: tr('${money(amount)} ऑनलाइन दें', 'Pay ${money(amount)} online'), icon: Icons.lock_rounded, action: () async {
+          final opened = await payOnline(job.invoice!);
+          if (!context.mounted) return;
+          // The job page updates by itself once the money has arrived.
+          if (opened) { Navigator.pop(context); } else { showMessage(context, tr('ब्राउज़र नहीं खुला। नकद दे सकते हैं।', 'The browser did not open. You can pay in cash.')); }
+        })
+        else ActionButton(label: tr('UPI से भुगतान कर दिया', 'I have paid by UPI'), action: link == null ? null : () => pay('upi')),
         const SizedBox(height: 8),
         ActionButton(outlined: true, label: tr('नकद दे दिया', 'I paid in cash'), icon: Icons.payments_rounded, action: () => pay('cash')),
       ]),
@@ -417,6 +423,15 @@ class PayScreen extends StatelessWidget {
         Center(child: Text(money(amount), style: textOf(context).displaySmall?.copyWith(fontSize: 42))),
         const SizedBox(height: 16),
         if (sent) Notice(tr('मैकेनिक की पुष्टि का इंतज़ार है।', 'Waiting for the mechanic to confirm.'), title: tr('भुगतान दर्ज हो गया', 'Payment recorded'), icon: Icons.check_circle_rounded)
+        else if (online) ...[
+          Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final (icon, title, text) in [
+              (Icons.qr_code_2_rounded, 'UPI', 'PhonePe, Google Pay, Paytm, BHIM'), (Icons.credit_card_rounded, tr('कार्ड', 'Card'), tr('डेबिट या क्रेडिट', 'Debit or credit')), (Icons.account_balance_rounded, tr('नेट बैंकिंग', 'Net banking'), tr('आपका अपना बैंक', 'Your own bank')),
+            ]) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [Icon(icon, color: MdColors.green), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: textOf(context).titleMedium), Text(text, style: textOf(context).bodySmall)]))])),
+          ])),
+          const SizedBox(height: 12),
+          Notice(tr('भुगतान Cashfree के सुरक्षित पेज पर होगा। पूरा होते ही बिल पर "भुगतान हो गया" दिखेगा।', 'You pay on Cashfree\'s secure page. The bill shows "Paid" as soon as it is done.'), icon: Icons.verified_user_rounded),
+        ]
         else if (link != null) ...[
           Panel(child: Column(children: [
             UpiQr(job: job, amount: amount),

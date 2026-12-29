@@ -1,7 +1,10 @@
+import { createHmac } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { housekeeping, tick } from '../src/background.ts';
 import { many, one, pool } from '../src/db.ts';
 import { notifyDispatchers, sendDue } from '../src/notify.ts';
+import { cashfree, testGateway } from '../src/connectors/gateway.ts';
+import { connectors } from '../src/connectors/index.ts';
 import { isNight } from '../src/pricing.ts';
 import { toCsv } from '../src/csv.ts';
 import { ADMIN, app, Client, driver, endWave, HERE, mechanic, PASSWORD, photo, reset, signIn, signInStaff, sos } from './helpers.ts';
@@ -353,6 +356,7 @@ describe('bills', () => {
     return j;
   }
   it('uses the discounted bill for payment, commission and the public link', async () => {
+    await pool.query('update settings set online_payments = false');
     const { m, c, id } = await billed();
     const { invoice } = await c.ok('GET', `/jobs/${id}`);
     expect(invoice).toMatchObject({ total_paise: 60_000, discount_paise: 10_000, warranty_days: 15, paid: false, upi_id: 'mechanic@upi' });
@@ -435,6 +439,160 @@ describe('bills', () => {
     expect(await admin.ok('GET', '/admin/bills')).toHaveLength(0);
     await m.ok('PATCH', `/mechanic/bills/${id}`, { void: true });
     expect((await m.ok('GET', '/mechanic/earnings')).account.own_paise).toBe(0);
+  });
+});
+
+describe('online payments', () => {
+  const visitor = new Client('');
+  const pay = (token: string) => visitor.raw('POST', `/public/bills/${token}/pay`);
+  const ledger = (m: Client) => many(pool, 'select kind, amount_paise from commission_ledger where mechanic_id = $1 order by id', [m.id]);
+  async function ready() {
+    connectors.gateway = testGateway();
+    const j = await completed(), { invoice } = await j.c.ok('GET', `/jobs/${j.id}`);
+    return { ...j, token: invoice.token as string, total: invoice.total_paise as number, invoice };
+  }
+  const arrive = async (orderId: string) => { (connectors.gateway as any).pay(orderId); };
+
+  it('closes the job once, pays no attention to repeats and owes the mechanic the rest', async () => {
+    const { m, c, id, token, total, invoice } = await ready();
+    expect(invoice).toMatchObject({ online: true, upi_id: null, paid: false });
+    const first = (await pay(token)).body;
+    expect((await pay(token)).body.orderId).toBe(first.orderId); // going back carries on with the same order
+    expect((await visitor.ok('POST', `/public/bills/${token}/check`)).paid).toBe(false);
+    await arrive(first.orderId);
+    const answers = await Promise.all([1, 2, 3].map(() => visitor.ok('POST', `/public/bills/${token}/check`)));
+    expect(answers.at(-1)).toMatchObject({ paid: true, paid_method: 'online', online: false });
+    expect(answers[0].id).toBeUndefined();
+    const job = await c.ok('GET', `/jobs/${id}`);
+    expect(job.status).toBe('paid');
+    expect(job.payments).toHaveLength(1);
+    const commission = 10_500; // 15% of labour 500 and visit 200
+    expect(await ledger(m)).toEqual([{ kind: 'commission', amount_paise: commission }, { kind: 'online', amount_paise: -total }]);
+    expect((await m.ok('GET', '/mechanic/earnings')).due_paise).toBe(commission - total);
+    expect((await pay(token)).body.error).toBe('bill_paid');
+    // The company pays the mechanic and records it.
+    await admin.ok('POST', `/admin/money/${m.id}`, { kind: 'payout', amountPaise: total - commission, note: 'UPI 1' });
+    expect((await m.ok('GET', '/mechanic/earnings')).due_paise).toBe(0);
+  });
+
+  it('finds a payment whose notice never came, and closes orders for bills paid in cash', async () => {
+    const a = await ready(), first = (await pay(a.token)).body;
+    await arrive(first.orderId);
+    await tick();
+    expect((await a.c.ok('GET', `/jobs/${a.id}`)).status).toBe('completed'); // not time to look yet
+    await pool.query('update online_orders set next_check_at = now()');
+    await tick();
+    expect((await a.c.ok('GET', `/jobs/${a.id}`)).status).toBe('paid');
+    const b = await ready();
+    await pay(b.token);
+    await b.m.ok('POST', `/jobs/${b.id}/pay`, { method: 'cash' });
+    for (let i = 0; i < 2; i++) { await pool.query(`update online_orders set next_check_at = now() where status = 'open'`); await tick(); }
+    expect(await one(pool, 'select status from online_orders where job_id = $1', [b.id])).toEqual({ status: 'expired' });
+  });
+
+  it('holds money for a bill that was already paid, and gives it back once', async () => {
+    const { m, c, id, token, total } = await ready(), { orderId } = (await pay(token)).body;
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    await arrive(orderId);
+    await visitor.ok('POST', `/public/bills/${token}/check`);
+    expect(await ledger(m)).toHaveLength(1); // only the commission on the cash job
+    const { orders } = await admin.ok('GET', '/admin/online');
+    expect(orders[0]).toMatchObject({ needs_review: 'already_paid', amount_paise: total, refund_status: null });
+    const both = await Promise.all([1, 2].map(() => admin.raw('POST', `/admin/online/${orders[0].id}/refund`, { note: 'Paid twice' })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await admin.ok('GET', '/admin/online')).orders[0].refund_status).toBe('done');
+    expect(await ledger(m)).toHaveLength(1);
+    expect((await c.ok('GET', `/jobs/${id}`)).invoice).toMatchObject({ paid_method: 'cash', refunded: false });
+    expect((await c.raw('POST', `/admin/online/${orders[0].id}/refund`, { note: 'x' })).status).toBe(403);
+  });
+
+  it('clears the mechanic’s balance and earnings when a normal payment is refunded', async () => {
+    const { m, c, id, token } = await ready(), { orderId } = (await pay(token)).body;
+    await arrive(orderId);
+    await visitor.ok('POST', `/public/bills/${token}/check`);
+    const { orders } = await admin.ok('GET', '/admin/online');
+    await admin.ok('POST', `/admin/online/${orders[0].id}/refund`, { note: 'Repair failed' });
+    expect(await m.ok('GET', '/mechanic/earnings')).toMatchObject({ due_paise: 0, month_paise: 0, account: { app_paise: 0, commission_paise: 0 } });
+    expect((await c.ok('GET', `/jobs/${id}`)).invoice.refunded).toBe(true);
+  });
+
+  it('does not settle a bill that changed while the payer was away', async () => {
+    const { m, c, id, token } = await ready(), { orderId } = (await pay(token)).body;
+    await m.ok('POST', `/jobs/${id}/bill`, { discountPaise: 5_000 });
+    expect((await pay(token)).body.orderId).not.toBe(orderId);
+    await arrive(orderId);
+    await visitor.ok('POST', `/public/bills/${token}/check`);
+    expect((await c.ok('GET', `/jobs/${id}`)).status).toBe('completed');
+    expect((await admin.ok('GET', '/admin/online')).orders[0].needs_review).toBe('bill_changed');
+  });
+
+  it('is off without keys, when switched off, and for a mechanic’s own customers', async () => {
+    const { m, token } = await ready();
+    await admin.ok('PATCH', '/admin/settings', { online_payments: false });
+    expect((await pay(token)).body.error).toBe('online_off');
+    await admin.ok('PATCH', '/admin/settings', { online_payments: true });
+    connectors.gateway = undefined;
+    expect((await pay(token)).body.error).toBe('online_off');
+    expect(await visitor.ok('GET', `/public/bills/${token}`)).toMatchObject({ online: false, upi_id: 'mechanic@upi' });
+    connectors.gateway = testGateway();
+    const own = await m.ok('POST', '/mechanic/bills', { buyerName: 'Om', items: [{ name: 'Puncture', quantity: 1, unitPaise: 20_000 }] });
+    expect((await pay(own.token)).body.error).toBe('online_off');
+  });
+
+  it('talks to Cashfree the way its documentation says', async () => {
+    const { m, c, id, token, total } = await ready(), secret = 'not-a-real-secret', lost = { on: false };
+    const calls: { url: string; method: string; body: any; headers: any }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: any) => {
+      calls.push({ url, method: init.method, headers: init.headers, body: init.body && JSON.parse(init.body) });
+      if (init.method === 'POST' && lost.on && url.endsWith('/refunds')) throw new Error('no answer');
+      if (lost.on && url.includes('/refunds/')) return new Response('{}', { status: 404 });
+      const answer = url.endsWith('/refunds') ? { refund_status: 'PENDING' } : { payment_session_id: 'session_abc', order_status: 'ACTIVE' };
+      return new Response(JSON.stringify(answer), { status: 200 });
+    });
+    try {
+      connectors.gateway = cashfree('app-id', secret, 'sandbox');
+      await admin.ok('PATCH', '/admin/settings', { mechanic_payout: 'split' });
+      await admin.ok('PUT', `/admin/mechanics/${m.id}/vendor`, { vendorId: 'mech_1' });
+      const { orderId, sessionId, mode } = (await pay(token)).body;
+      expect({ sessionId, mode }).toEqual({ sessionId: 'session_abc', mode: 'sandbox' });
+      expect(calls[0]).toMatchObject({ url: 'https://sandbox.cashfree.com/pg/orders', method: 'POST', headers: { 'x-client-id': 'app-id', 'x-client-secret': secret } });
+      expect(calls[0]!.body).toMatchObject({ order_id: orderId, order_amount: total / 100, order_currency: 'INR', order_splits: [{ vendor_id: 'mech_1', amount: (total - 10_500) / 100 }] });
+      expect(orderId).toMatch(/^[A-Za-z0-9_-]{3,45}$/);
+      expect(calls[0]!.body.customer_details.customer_phone).toBe(c.phone.slice(-10));
+      expect(calls[0]!.body.customer_details.customer_id).toMatch(/^[a-z0-9]{3,50}$/);
+
+      const send = (body: object, key = secret, amount = '') => {
+        const raw = JSON.stringify(body) + amount, time = String(Date.now());
+        return app.inject({ method: 'POST', url: '/v1/webhooks/cashfree', payload: raw,
+          headers: { 'content-type': 'application/json', 'x-webhook-timestamp': time, 'x-webhook-signature': createHmac('sha256', key).update(time + raw).digest('base64') } });
+      };
+      const notice = (order: string, amount = total / 100, status = 'SUCCESS') => ({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: {
+        order: { order_id: order, order_amount: amount, order_currency: 'INR' }, payment: { cf_payment_id: '1453', payment_status: status, payment_amount: amount, payment_time: '2026-12-29T11:47:22+05:30', payment_group: 'upi' } } });
+      expect((await send(notice(orderId), 'wrong key')).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: '/v1/webhooks/cashfree', payload: notice(orderId) })).statusCode).toBe(403);
+      expect((await send(notice('someone-elses-order'))).statusCode).toBe(200);
+      expect((await send(notice(orderId, 1))).statusCode).toBe(500);
+      expect((await c.ok('GET', `/jobs/${id}`)).status).toBe('completed');
+      expect((await send(notice(orderId))).statusCode).toBe(200);
+      expect((await send(notice(orderId))).statusCode).toBe(200);
+      expect((await c.ok('GET', `/jobs/${id}`)).status).toBe('paid');
+      // The share went straight to the mechanic, so neither side owes anything.
+      expect((await m.ok('GET', '/mechanic/earnings')).due_paise).toBe(0);
+      const [order] = (await admin.ok('GET', '/admin/online')).orders, state = async () => (await admin.ok('GET', '/admin/online')).orders[0].refund_status;
+      // The request got lost on the way. It stays pending until Cashfree says it never saw it, and can then be asked for again.
+      lost.on = true;
+      await admin.ok('POST', `/admin/online/${order.id}/refund`, { note: 'Test' });
+      expect(await state()).toBe('pending');
+      await pool.query('update online_orders set next_check_at = now() where id = $1', [order.id]);
+      await tick();
+      expect(await state()).toBe('failed');
+      lost.on = false;
+      await admin.ok('POST', `/admin/online/${order.id}/refund`, { note: 'Test' });
+      expect(calls.at(-1)).toMatchObject({ url: `https://sandbox.cashfree.com/pg/orders/${orderId}/refunds`, body: { refund_amount: total / 100 } });
+      await send({ type: 'REFUND_STATUS_WEBHOOK', data: { refund: { order_id: orderId, refund_amount: total / 100, refund_status: 'SUCCESS' } } });
+      expect((await admin.ok('GET', '/admin/online')).orders[0].refund_status).toBe('done');
+      expect((await m.ok('GET', '/mechanic/earnings')).due_paise).toBe(0);
+    } finally { vi.unstubAllGlobals(); connectors.gateway = testGateway(); }
   });
 });
 

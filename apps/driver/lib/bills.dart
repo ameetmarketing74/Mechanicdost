@@ -58,7 +58,7 @@ class _SendBillScreenState extends State<SendBillScreen> {
         ])),
         Heading(tr('मालिक को क्या करना है?', 'What should the owner do?')),
         for (final (value, icon, title, text) in [
-          if (_unpaid) ('pay', Icons.currency_rupee_rounded, tr('मैकेनिक को पैसे दें', 'Pay the mechanic'), tr('मालिक सीधे मैकेनिक को UPI करेंगे', 'The owner pays the mechanic straight by UPI')),
+          if (_unpaid) ('pay', Icons.currency_rupee_rounded, tr('मैकेनिक को पैसे दें', 'Pay the mechanic'), tr('मालिक ऑनलाइन, UPI या नकद से देंगे', 'The owner pays online, by UPI or in cash')),
           ('refund', Icons.undo_rounded, tr('मुझे पैसे लौटाएं', 'Pay me back'), tr('मैंने अपनी जेब से दिए हैं', 'I paid from my own pocket')),
           ('record', Icons.folder_rounded, tr('सिर्फ हिसाब के लिए', 'Only for the records'), tr('कुछ देना नहीं है', 'Nothing to pay')),
         ]) Padding(padding: const EdgeInsets.only(bottom: 10), child: Choice(selected: _for == value, onTap: () => setState(() => _for = value), child: Row(children: [
@@ -190,7 +190,14 @@ class _ReceivedBillState extends State<_ReceivedBill> {
     return BillScreen(
       bill,
       bottom: !_waiting(s) ? null : Column(mainAxisSize: MainAxisSize.min, children: [
-        if (!refund && upi) ...[
+        if (!refund && bill['online'] == true) ...[
+          ActionButton(label: tr('${money(bill['total_paise'] as num)} ऑनलाइन दें', 'Pay ${money(bill['total_paise'] as num)} online'), icon: Icons.lock_rounded, action: () async {
+            final opened = await payOnline(bill);
+            if (!context.mounted) return;
+            if (opened) { Navigator.pop(context); } else { showMessage(context, tr('ब्राउज़र नहीं खुला।', 'The browser did not open.')); }
+          }),
+          const SizedBox(height: 8),
+        ] else if (!refund && upi) ...[
           ActionButton(label: tr('UPI से ${money(bill['total_paise'] as num)} दें', 'Pay ${money(bill['total_paise'] as num)} by UPI'), icon: Icons.open_in_new_rounded, action: () async {
             final opened = await launchUrl(billUpi(bill), mode: LaunchMode.externalApplication).catchError((_) => false);
             if (!opened && context.mounted) showMessage(context, tr('UPI ऐप नहीं मिला। मैकेनिक की आईडी: ${bill['upi_id']}', 'No UPI app found. The mechanic\'s ID is ${bill['upi_id']}'));
@@ -198,8 +205,9 @@ class _ReceivedBillState extends State<_ReceivedBill> {
           const SizedBox(height: 8),
         ],
         Row(children: [
-          Expanded(child: ActionButton(outlined: true, label: tr('नकद दे दिए', 'Paid in cash'), action: () => paid('cash'))), const SizedBox(width: 10),
-          Expanded(child: ActionButton(outlined: true, label: tr('UPI कर दिया', 'Paid by UPI'), action: () => paid('upi'))),
+          Expanded(child: ActionButton(outlined: true, label: tr('नकद दे दिए', 'Paid in cash'), action: () => paid('cash'))),
+          if (refund || bill['online'] != true) const SizedBox(width: 10),
+          if (refund || bill['online'] != true) Expanded(child: ActionButton(outlined: true, label: tr('UPI कर दिया', 'Paid by UPI'), action: () => paid('upi'))),
         ]),
       ]),
       children: [

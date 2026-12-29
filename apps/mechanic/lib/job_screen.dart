@@ -310,12 +310,23 @@ class _ArrivalScreenState extends State<ArrivalScreen> {
 class CollectScreen extends StatelessWidget {
   const CollectScreen(this.job, {super.key});
   final Job job;
+  /// While the customer pays online, this screen keeps looking and says so as soon as the money is in.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => job.status == 'completed' && job.invoice?['online'] == true
+      ? Loader<Job>(every: const Duration(seconds: 4), load: () async => Job(await session.api.get('/jobs/${job.id}') as Json), builder: (context, now, _) => now.status == 'completed' ? _collect(context, now) : _paid(context, now))
+      : _collect(context, job);
+
+  Widget _paid(BuildContext context, Job job) => MdPage(
+        title: tr('पैसे लें', 'Collect the payment'),
+        bottom: ActionButton(label: tr('ठीक है', 'Done'), action: () async => Navigator.pop(context)),
+        children: [Empty(icon: Icons.check_circle_rounded, title: tr('${money(job.amount)} का भुगतान हो गया', '${money(job.amount)} paid'), text: tr('नकद न लें। ट्रक जा सकता है।', 'Do not take cash. The truck can go.'))],
+      );
+
+  Widget _collect(BuildContext context, Job job) {
     final fee = job.status == 'cancelled' ? job.payment('visit_fee') : null;
     final amount = fee?['amount_paise'] as int? ?? job.amount;
     final payment = fee ?? job.payment('job');
-    final hasUpi = job.mechanic?['upi_id'] != null;
+    final hasUpi = job.mechanic?['upi_id'] != null, online = fee == null && job.invoice?['online'] == true;
     Future<void> received(String method) async {
       if (!await confirm(context, tr('${money(amount)} मिल गए?', 'Received ${money(amount)}?'), tr('अपने बैंक या UPI ऐप में देख लें। इसके बाद काम बंद हो जाएगा।', 'Check your bank or UPI app first. This closes the job.'), tr('हां, मिल गए', 'Yes, received'))) return;
       await session.api.post('/jobs/${job.id}/pay', {'method': method});
@@ -324,14 +335,19 @@ class CollectScreen extends StatelessWidget {
     return MdPage(
       title: tr('पैसे लें', 'Collect the payment'),
       bottom: Row(children: [
-        Expanded(child: ActionButton(outlined: true, label: tr('नकद मिला', 'Got cash'), icon: Icons.payments_rounded, action: () => received('cash'))), const SizedBox(width: 10),
-        Expanded(child: ActionButton(label: tr('UPI मिला', 'Got UPI'), icon: Icons.check_circle_rounded, action: () => received('upi'))),
+        Expanded(child: ActionButton(outlined: true, label: tr('नकद मिला', 'Got cash'), icon: Icons.payments_rounded, action: () => received('cash'))),
+        if (!online) const SizedBox(width: 10),
+        if (!online) Expanded(child: ActionButton(label: tr('UPI मिला', 'Got UPI'), icon: Icons.check_circle_rounded, action: () => received('upi'))),
       ]),
       children: [
         Center(child: Text(money(amount), style: textOf(context).displaySmall?.copyWith(fontSize: 44))),
         const SizedBox(height: 12),
         if (payment?['payer_confirmed_at'] != null) ...[Notice(payment!['method'] == 'cash' ? tr('नकद दिया है', 'Paid in cash') : tr('UPI से भेजा है', 'Sent by UPI'), title: tr('ग्राहक ने बताया', 'The customer says'), icon: Icons.info_rounded), const SizedBox(height: 14)],
-        if (hasUpi) Panel(child: Column(children: [Text(tr('ग्राहक यह QR स्कैन करे', 'The customer scans this code'), style: textOf(context).titleMedium), const SizedBox(height: 12), UpiQr(job: job, amount: amount)]))
+        if (online) ...[
+          Panel(child: Column(children: [Text(tr('ग्राहक यह QR स्कैन करे', 'The customer scans this code'), style: textOf(context).titleMedium), const SizedBox(height: 12), BillQr(job.invoice!), const SizedBox(height: 8), Text(tr('UPI, कार्ड या नेट बैंकिंग', 'UPI, card or net banking'), style: textOf(context).bodySmall)])),
+          const SizedBox(height: 12),
+          Notice(tr('पैसा कंपनी के पास आता है और कमीशन काटकर आपको मिलता है। भुगतान होते ही यहां और नोटिफिकेशन में खबर मिलेगी। उससे पहले ट्रक न छोड़ें।', 'The money comes to the company, and you get it less commission. You are told here and by notification once it is paid. Do not let the truck go before that.'), title: tr('ऑनलाइन भुगतान', 'Online payment'), icon: Icons.verified_user_rounded),
+        ] else if (hasUpi) Panel(child: Column(children: [Text(tr('ग्राहक यह QR स्कैन करे', 'The customer scans this code'), style: textOf(context).titleMedium), const SizedBox(height: 12), UpiQr(job: job, amount: amount)]))
         else Notice(tr('प्रोफाइल में UPI आईडी जोड़ें, तो यहां QR दिखेगा।', 'Add your UPI ID in Profile to show a QR code here.')),
       ],
     );

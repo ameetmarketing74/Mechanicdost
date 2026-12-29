@@ -6,7 +6,7 @@ import { Button, Card, Fields, formValues, Page, Table, Tabs, Tag, useAction, us
 import { send, useApi } from '@/lib/api';
 import { ROLES } from '@/lib/names';
 
-const ACTIONS: Record<string, string> = { assign: 'Assigned a mechanic', reassign: 'Changed the mechanic', approve_document: 'Approved a document', refuse_document: 'Refused a document', update_mechanic: 'Changed a mechanic', block: 'Blocked a user', unblock: 'Unblocked a user', update_rate: 'Changed a rate', settlement: 'Recorded money received', adjustment: 'Corrected a balance', resolve_dispute: 'Resolved a dispute', open_corridor: 'Showed a stretch', close_corridor: 'Hid a stretch', update_settings: 'Changed settings', update_staff: 'Changed staff access', password_link: 'Made a password link' };
+const ACTIONS: Record<string, string> = { assign: 'Assigned a mechanic', reassign: 'Changed the mechanic', approve_document: 'Approved a document', refuse_document: 'Refused a document', update_mechanic: 'Changed a mechanic', block: 'Blocked a user', unblock: 'Unblocked a user', update_rate: 'Changed a rate', settlement: 'Recorded money received', payout: 'Recorded a payout', refund: 'Refunded an online payment', set_vendor: 'Changed a vendor ID', adjustment: 'Corrected a balance', resolve_dispute: 'Resolved a dispute', open_corridor: 'Showed a stretch', close_corridor: 'Hid a stretch', update_settings: 'Changed settings', update_staff: 'Changed staff access', password_link: 'Made a password link' };
 
 export default function Settings() {
   const [tab, setTab] = useState<'rules' | 'staff' | 'log'>('rules');
@@ -19,6 +19,7 @@ export default function Settings() {
     ['Finding a mechanic', [{ name: 'radii', label: 'Search distances in km, near to far', value: s.wave_radii_km.join(', '), hint: 'One round for each distance.' }, { name: 'wave_seconds', label: 'Seconds per round', type: 'number', value: s.wave_seconds }]],
     ['Fees', [{ name: 'visit_base', label: 'Visit fee, in rupees', type: 'number', value: s.visit_base_paise / 100 }, { name: 'visit_per_km', label: 'Added per km, in rupees', type: 'number', value: s.visit_per_km_paise / 100 }, { name: 'night_fee', label: 'Night fee, in rupees', type: 'number', value: s.night_fee_paise / 100 }, { name: 'night_start', label: 'Night starts', type: 'time', value: s.night_start.slice(0, 5) }, { name: 'night_end', label: 'Night ends', type: 'time', value: s.night_end.slice(0, 5) }]],
     ['Money rules', [{ name: 'commission', label: 'Commission, in percent', type: 'number', value: s.commission_bps / 100, hint: 'On labour, visit and night fees. Never on parts.' }, { name: 'reapproval', label: 'Ask again when the estimate rises by more than, in percent', type: 'number', value: s.reapproval_bps / 100 }]],
+    ['Online payments', [{ name: 'online_payments', label: 'Customers can pay app bills online', type: 'checkbox', value: s.online_payments }, { name: 'mechanic_payout', label: 'How mechanics get their share', type: 'select', value: s.mechanic_payout, options: [['manual', 'We pay them ourselves'], ['split', 'Cashfree Easy Split']], hint: 'Payouts you make are recorded under Payments. Easy Split must be active on the Cashfree account, and each mechanic needs a vendor ID.' }]],
     ['Support and privacy', [{ name: 'helpline', label: 'Helpline number', type: 'tel', value: s.helpline, optional: true }, { name: 'location_retention_days', label: 'Delete location history after, in days', type: 'number', value: s.location_retention_days }]],
   ];
   const save = (e: FormEvent<HTMLFormElement>) => {
@@ -27,7 +28,7 @@ export default function Settings() {
     void run(async () => {
       await send('PATCH', 'admin/settings', {
         wave_radii_km: v.radii!.split(',').map((x) => Number(x.trim())), wave_seconds: Number(v.wave_seconds), visit_base_paise: paise(v.visit_base), visit_per_km_paise: paise(v.visit_per_km), night_fee_paise: paise(v.night_fee),
-        night_start: v.night_start, night_end: v.night_end, commission_bps: paise(v.commission), reapproval_bps: paise(v.reapproval), helpline: v.helpline ?? '', location_retention_days: Number(v.location_retention_days),
+        night_start: v.night_start, night_end: v.night_end, commission_bps: paise(v.commission), reapproval_bps: paise(v.reapproval), helpline: v.helpline ?? '', online_payments: v.online_payments === 'on', mechanic_payout: v.mechanic_payout, location_retention_days: Number(v.location_retention_days),
       });
       await reload();
     }, 'Settings saved. New jobs use them at once.');

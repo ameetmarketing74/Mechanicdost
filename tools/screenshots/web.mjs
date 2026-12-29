@@ -45,7 +45,7 @@ if (what === 'website') {
     await context.close();
   }
   // Pages opened from an SMS link. The links come from the demo data.
-  const links = [['approve-estimate', process.env.ESTIMATE_LINK && `/e/${process.env.ESTIMATE_LINK}`], ['live-job', process.env.SHARE_LINK && `/t/${process.env.SHARE_LINK}`], ['bill', process.env.BILL_LINK && `/b/${process.env.BILL_LINK}`], ['bill-to-pay', process.env.DUE_LINK && `/b/${process.env.DUE_LINK}`], ['expired-link', '/t/expired']];
+  const links = [['approve-estimate', process.env.ESTIMATE_LINK && `/e/${process.env.ESTIMATE_LINK}`], ['live-job', process.env.SHARE_LINK && `/t/${process.env.SHARE_LINK}`], ['bill', process.env.BILL_LINK && `/b/${process.env.BILL_LINK}`], ['bill-to-pay', process.env.DUE_LINK && `/b/${process.env.DUE_LINK}`], ['bill-pay-online', process.env.PAY_LINK && `/b/${process.env.PAY_LINK}`], ['bill-paid-online', process.env.PAID_LINK && `/b/${process.env.PAID_LINK}`], ['expired-link', '/t/expired']];
   const context = await browser.newContext(contexts.mobile);
   await context.addInitScript((l) => localStorage.setItem('lang', l), lang);
   for (const [name, path] of links) if (path) {
@@ -61,10 +61,10 @@ if (what === 'website') {
   await page.fill('[type=email]', process.env.STAFF_EMAIL ?? 'admin@example.com'); await page.fill('[type=password]', process.env.STAFF_PASSWORD ?? 'mechanicdost-demo'); await page.click('button.button'); await page.waitForURL(`${CRM}/`);
   const jobs = await (await context.request.get(`${CRM}/api/admin/jobs`)).json();
   const job = (status) => `/jobs/${jobs.find((j) => j.status === status)?.id}`;
-  const pages = [['dashboard', '/'], ['live-board', '/live'], ['jobs', '/jobs'], ['new-job-for-a-caller', '/jobs/new'], ['job-without-mechanic', job('no_supply')], ['job-waiting-for-approval', job('estimate_sent')], ['mechanics', '/mechanics'], ['id-review', '/documents'], ['fleets-and-drivers', '/customers'], ['leads', '/leads'], ['payments', '/money'], ['bills', '/bills'], ['reports', '/reports'], ['truck-papers', '/papers'], ['announcements', '/announcements'], ['rate-card', '/rates'], ['disputes', '/disputes'], ['photo-audit', '/photos'], ['coverage', '/coverage'], ['settings', '/settings']];
-  await each(pages, async ([name, path], i) => {
+  const pages = [['dashboard', '/'], ['live-board', '/live'], ['jobs', '/jobs'], ['new-job-for-a-caller', '/jobs/new'], ['job-without-mechanic', job('no_supply')], ['job-waiting-for-approval', job('estimate_sent')], ['mechanics', '/mechanics'], ['id-review', '/documents'], ['fleets-and-drivers', '/customers'], ['leads', '/leads'], ['payments', '/money'], ['bills', '/bills'], ['reports', '/reports'], ['truck-papers', '/papers'], ['announcements', '/announcements'], ['rate-card', '/rates'], ['disputes', '/disputes'], ['photo-audit', '/photos'], ['coverage', '/coverage'], ['settings', '/settings'], ['online-payments', '/money', /^Online payments/]];
+  await each(pages, async ([name, path, click], i) => {
     const tab = await open(context);
-    await tab.goto(CRM + path); await tab.waitForTimeout(3000);
+    await tab.goto(CRM + path); if (click) await tab.getByRole('button', { name: click }).click(); await tab.waitForTimeout(3000);
     await tab.screenshot({ path: join(folder, `${String(i + 2).padStart(2, '0')}-${name}.png`) });
     await tab.close();
   });

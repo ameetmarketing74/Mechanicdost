@@ -231,6 +231,9 @@ class Timeline extends StatelessWidget {
         'estimate_rejected' => tr('अनुमान नामंज़ूर', 'Estimate rejected'),
         'repairing' => tr('मरम्मत शुरू', 'Repair started'),
         'work_done' => tr('मरम्मत पूरी', 'Repair finished'),
+        'payment_online' => tr('ऑनलाइन भुगतान हुआ', 'Paid online'),
+        'payment_refunded' => tr('ऑनलाइन भुगतान लौटाया', 'Online payment refunded'),
+        'online_extra' => tr('एक और ऑनलाइन भुगतान आया, जांच हो रही है', 'A second online payment came in and is being checked'),
         'bill_created' => tr('बिल बना', 'Bill made'),
         'bill_changed' => tr('बिल बदला', 'Bill changed'),
         'bill_sent' => tr('बिल मालिक को भेजा', 'Bill sent to the owner'),
@@ -282,6 +285,14 @@ class MapSheetPage extends StatelessWidget {
 Uri upiLink(Job job, int amount) => Uri(scheme: 'upi', host: 'pay', queryParameters: {
       'pa': job.mechanic!['upi_id'] as String, 'pn': '${job.mechanic!['name']}', 'am': (amount / 100).toStringAsFixed(2), 'cu': 'INR', 'tn': 'MechanicDost ${job.number}',
     });
+
+/// The customer scans this to open the bill and pay it online.
+class BillQr extends StatelessWidget {
+  const BillQr(this.bill, {super.key});
+  final Json bill;
+  @override
+  Widget build(BuildContext context) => QrImageView(data: '${bill['link']}?pay=1', size: 210, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: MdColors.ink), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: MdColors.ink));
+}
 
 class UpiQr extends StatelessWidget {
   const UpiQr({super.key, required this.job, required this.amount});

@@ -5,7 +5,7 @@ import { config } from './config.ts';
 pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 20 });
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.databasePoolMax });
 
 export type Db = Pick<pg.PoolClient, 'query'>;
 export type Row = Record<string, any>;

@@ -12,6 +12,8 @@ export const config = {
   production,
   port: Number(env.PORT ?? 4000),
   databaseUrl: required('DATABASE_URL', 'postgres://md:md@localhost/md'),
+  /** Connections per process. The API and the worker each keep their own pool. */
+  databasePoolMax: Number(env.DATABASE_POOL_MAX || 20),
   secret: required('APP_SECRET', 'dev-secret-change-me'),
   websiteUrl: required('WEBSITE_URL', 'http://localhost:3000'),
   corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001').split(','),

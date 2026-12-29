@@ -1,8 +1,13 @@
 -- MechanicDost schema. Plain PostgreSQL 15+ with PostGIS; no provider-specific features.
 -- Money is integer paise. Timestamps are timestamptz (stored in UTC, shown in IST).
 
-create extension if not exists postgis;
-create extension if not exists pgcrypto;
+-- Supabase publishes everything in "public", so extensions go in its "extensions" schema when there is one.
+do $$
+declare place text := case when to_regnamespace('extensions') is null then 'public' else 'extensions' end;
+begin
+  execute format('create extension if not exists postgis with schema %I', place);
+  execute format('create extension if not exists pgcrypto with schema %I', place);
+end $$;
 
 create type user_role as enum ('driver', 'owner', 'mechanic', 'staff');
 create type staff_role as enum ('admin', 'dispatcher', 'verifier', 'finance', 'sales');

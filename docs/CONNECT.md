@@ -10,6 +10,21 @@ Any Postgres 16 or later with the PostGIS extension works. Choose the Mumbai reg
 2. Put its address in `DATABASE_URL`. If the provider gives a pooled and a direct address, use the direct one, because the worker uses row locks and long-lived connections.
 3. From `services/api`, run `npm run migrate`, then `ADMIN_PHONE=+91XXXXXXXXXX npm run seed`. That number becomes the first CRM administrator. Do not add `--demo` on the real database.
 
+### On Supabase
+
+Tested on Supabase's own Postgres 17 image. Do these instead of steps 1 and 2 above, then step 3.
+
+1. Create a project in the Mumbai region, `ap-south-1`. The migration turns on PostGIS by itself, in the `extensions` schema.
+2. In the dashboard, open **Connect** and copy the **Session pooler** address (port 5432). It works from any host. The direct address needs IPv6. Do not use the transaction pooler (port 6543).
+3. In Database settings, turn on **Enforce SSL** and download the certificate. Put it on the server and add it to the address. Without this the connection is not encrypted, and `sslmode=require` alone fails because Supabase signs its own certificate:
+   `postgresql://postgres.<ref>:<password>@<pooler host>:5432/postgres?sslmode=verify-full&sslrootcert=/path/to/certificate.crt`
+4. The session pooler allows 15 connections in total by default. Set `DATABASE_POOL_MAX` to 8 for the API and 4 for the worker.
+5. After `npm run migrate`, turn off the **Data API** in the project settings. We do not use it.
+
+Supabase puts every table on a public web API. `npm run migrate` closes that each time it runs: it turns on row level security with no policies and removes the web roles' access. If you ever create a table by hand, run it again.
+
+Photos and ID documents are not in the database. They stay in `UPLOAD_DIR`, see step 2 below.
+
 The apps never talk to the database. Only the API and the worker do, so changing the database later means changing one setting.
 
 ## 2. API and worker

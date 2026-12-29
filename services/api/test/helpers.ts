@@ -12,7 +12,7 @@ export async function reset() {
   if (!process.env.DATABASE_URL!.endsWith('_test')) throw new Error('refusing to wipe a database that is not a test one');
   if (!app) {
     // Built from the migrations each time, so tests always see the current tables.
-    await pool.query('drop schema public cascade; create schema public; create extension if not exists postgis');
+    await pool.query('drop schema public cascade; create schema public');
     await migrate();
     app = await buildApp();
   }

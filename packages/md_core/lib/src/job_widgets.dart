@@ -77,6 +77,21 @@ class MediaStrip extends StatelessWidget {
       ]);
 }
 
+/// Calls the other person on the job.
+class CallButton extends StatelessWidget {
+  const CallButton({super.key, required this.jobId});
+  final String jobId;
+  @override
+  Widget build(BuildContext context) => ActionButton(outlined: true, icon: Icons.call_rounded, label: tr('कॉल', 'Call'), color: MdColors.green, action: () async {
+        final result = await session.api.post('/jobs/$jobId/call') as Json;
+        if (result['masked'] == true) {
+          if (context.mounted) showMessage(context, tr('कॉल आ रही है। फोन उठाएं।', 'We are calling you now. Please pick up.'));
+        } else {
+          await dial(result['phone'] as String);
+        }
+      });
+}
+
 /// Call and message buttons for the other person on the job.
 class ContactButtons extends StatelessWidget {
   const ContactButtons({super.key, required this.job, required this.name});
@@ -85,14 +100,7 @@ class ContactButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(children: [
         // Numbers are shared only while the job is open.
-        if (!job.finished) ...[Expanded(child: ActionButton(outlined: true, icon: Icons.call_rounded, label: tr('कॉल', 'Call'), color: MdColors.green, action: () async {
-          final result = await session.api.post('/jobs/${job.id}/call') as Json;
-          if (result['masked'] == true) {
-            if (context.mounted) showMessage(context, tr('कॉल आ रही है। फोन उठाएं।', 'We are calling you now. Please pick up.'));
-          } else {
-            await dial(result['phone'] as String);
-          }
-        })),
+        if (!job.finished) ...[Expanded(child: CallButton(jobId: job.id)),
         const SizedBox(width: 10)],
         Expanded(child: ActionButton(outlined: true, icon: Icons.chat_rounded, label: tr('संदेश', 'Message'), color: MdColors.green, action: () async => push<void>(context, ChatScreen(jobId: job.id, title: name)))),
       ]);

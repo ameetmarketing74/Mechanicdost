@@ -19,6 +19,11 @@ String errorText(Object error) => switch (error) {
       _ => const ApiException('unknown').message,
     };
 
+const websiteUrl = String.fromEnvironment('WEBSITE_URL', defaultValue: 'http://localhost:3000');
+
+/// Opens a page of our website, such as the terms, in the browser and in the person's language.
+Future<void> openPage(String page) => launchUrl(Uri.parse('$websiteUrl/${session.language}/$page'), mode: LaunchMode.externalApplication);
+
 Future<void> dial(String phone) => launchUrl(Uri(scheme: 'tel', path: phone));
 
 Future<T?> push<T>(BuildContext context, Widget page) => Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));

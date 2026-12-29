@@ -105,6 +105,16 @@ const scenes = {
     await d.signIn('9811000010'); await d.settle(1200); await d.tap('Mechanic on the way'); await d.settle(3000); await d.snap('mechanic-on-the-way');
     await d.scroll(900); await d.tap('Cancel request'); await d.snap('cancel');
   },
+  /** Report a message, block the sender in the middle of a job, and see that the job goes on. */
+  async 'h-block'() {
+    const m = await phone('mechanic', 'h-block', { latitude: 28.108, longitude: 76.612 }), d = await phone('driver', 'h-block');
+    await d.signIn('9811000010'); await d.settle(1200); await d.tap('Mechanic on the way'); await d.settle(2500); await d.tap('Message'); await d.settle(1500); await d.snap('chat');
+    await d.tap('Block or report'); await d.settle(500); await d.snap('menu'); await d.page.keyboard.press('Escape'); await d.settle(500);
+    await d.tap('Report this message'); await d.settle(800); await d.tap('Abusive or insulting'); await d.snap('report'); await d.tap('No'); await d.tap('Send report'); await d.settle(1500);
+    await d.tap('Block or report'); await d.settle(500); await d.tap(hi ? /^Iqbal Khan को ब्लॉक करें/ : /^Block Iqbal Khan/); await d.settle(700); await d.snap('block'); await d.tap('Block'); await d.settle(1800); await d.snap('blocked');
+    await d.back(); await d.settle(800); await d.snap('job-goes-on'); await d.back(); await d.tap('Profile'); await d.settle(900); await d.scroll(900); await d.snap('profile'); await d.tap('Blocked people'); await d.settle(1000); await d.snap('blocked-people');
+    await m.signIn('9800000010'); await m.settle(2500); await m.tap('On the way to the truck'); await m.settle(2500); await m.tap('Message'); await m.settle(1500); await m.snap('closed-chat');
+  },
   async 'e-problem'() {
     const d = await phone('driver', 'e-problem');
     await d.signIn('9811000011'); await d.settle(1200); await d.tap('Waiting for approval'); await d.settle(1500); await d.snap('estimate-needs-owner');

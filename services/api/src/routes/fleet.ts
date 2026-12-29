@@ -42,7 +42,8 @@ export async function fleetRoutes(app: FastifyInstance) {
       many(pool, `select u.id, u.name, m.garage_name, m.rating_avg, m.jobs_completed from preferred_mechanics p
         join mechanic_profiles m on m.user_id = p.mechanic_id join users u on u.id = m.user_id where p.fleet_id = $1`, [fleet.id]),
       many(pool, `select distinct u.id, u.name, m.garage_name, m.rating_avg from jobs j join mechanic_profiles m on m.user_id = j.mechanic_id
-        join users u on u.id = m.user_id where j.fleet_id = $1 and j.completed_at is not null order by m.rating_avg desc limit 50`, [fleet.id]),
+        join users u on u.id = m.user_id where j.fleet_id = $1 and j.completed_at is not null
+          and not exists (select 1 from user_blocks b where b.blocker_id = $2 and b.blocked_id = u.id) order by m.rating_avg desc limit 50`, [fleet.id, fleet.owner_id]),
       one(pool, `select
           (select count(*) from vehicles where fleet_id = $1 and archived_at is null) as vehicles,
           count(*) filter (where j.status not in ('paid', 'closed', 'cancelled', 'tow_required')) as open_jobs,

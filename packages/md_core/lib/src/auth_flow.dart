@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
 import 'art.dart';
+import 'safety.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const consentVersion = '1';
+/// Version 2 added the terms of use. The server asks people who agreed to version 1 once more.
+const consentVersion = '2';
 
 /// The app frame: theme, language, and the steps before the home screen.
 class MdApp extends StatelessWidget {
@@ -374,12 +376,20 @@ class ConsentScreen extends StatelessWidget {
         item(Icons.phone_rounded, tr('नाम और नंबर', 'Name and number'), tr('काम के दौरान एक-दूसरे से बात करने के लिए।', 'So both sides can talk during a job.')),
         item(Icons.photo_camera_rounded, tr('फोटो और आवाज़', 'Photos and voice'), tr('खराबी, बिल और काम का रिकॉर्ड रखने के लिए।', 'To record the fault, the bills and the work.')),
         if (mechanic) item(Icons.badge_rounded, tr('पहचान पत्र', 'ID documents'), tr('सिर्फ जांच करने वाली टीम देखती है।', 'Only our verification team can see these.')),
+        item(Icons.handshake_rounded, tr('इज़्ज़त से बात करें', 'Be respectful'), tr('गाली, धमकी, अश्लील बातें और धोखाधड़ी मना है। संदेश से किसी को भी ब्लॉक या रिपोर्ट कर सकते हैं।', 'No abuse, threats, sexual content or fraud. You can block or report anyone from the messages.')),
         item(Icons.delete_outline_rounded, tr('कभी भी हटाएं', 'Delete any time'), tr('प्रोफाइल से खाता हटा सकते हैं। हम जानकारी बेचते नहीं हैं।', 'You can delete your account from Profile. We do not sell your data.')),
       ])),
-      bottomNavigationBar: BottomBar(child: ActionButton(label: tr('मैं सहमत हूं', 'I agree'), action: () async {
-        await session.api.post('/me/consent', {'version': consentVersion, 'granted': true});
-        await session.refresh();
-      })),
+      bottomNavigationBar: BottomBar(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('"मैं सहमत हूं" दबाकर आप इन्हें मानते हैं:', 'By tapping I agree, you accept our:'), textAlign: TextAlign.center, style: textOf(context).bodyMedium),
+        Wrap(alignment: WrapAlignment.center, children: [
+          TextButton(onPressed: () => openPage('terms'), child: Text(tr('इस्तेमाल की शर्तें', 'Terms of use'))),
+          TextButton(onPressed: () => openPage('privacy'), child: Text(tr('निजता नीति', 'Privacy policy'))),
+        ]),
+        ActionButton(label: tr('मैं सहमत हूं', 'I agree'), action: () async {
+          await session.api.post('/me/consent', {'version': consentVersion, 'granted': true});
+          await session.refresh();
+        }),
+      ])),
     );
   }
 }
@@ -402,6 +412,12 @@ class AccountOptions extends StatelessWidget {
           ListTile(leading: const Icon(Icons.account_circle_rounded), title: Text(tr('Google खाता', 'Google account')), subtitle: Text('${session.me!['email']}', overflow: TextOverflow.ellipsis)),
           const Divider(),
         ],
+        ListTile(leading: const Icon(Icons.block_rounded), title: Text(tr('ब्लॉक किए हुए लोग', 'Blocked people')), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => push<void>(context, const BlockedPeopleScreen())),
+        const Divider(),
+        ListTile(leading: const Icon(Icons.gavel_rounded), title: Text(tr('इस्तेमाल की शर्तें', 'Terms of use')), trailing: const Icon(Icons.open_in_new_rounded, size: 20), onTap: () => openPage('terms')),
+        const Divider(),
+        ListTile(leading: const Icon(Icons.privacy_tip_rounded), title: Text(tr('निजता नीति', 'Privacy policy')), trailing: const Icon(Icons.open_in_new_rounded, size: 20), onTap: () => openPage('privacy')),
+        const Divider(),
         ListTile(leading: const Icon(Icons.logout_rounded), title: Text(tr('लॉगआउट', 'Log out')), onTap: () async {
           if (await confirm(context, tr('लॉगआउट करें?', 'Log out?'), tr('फिर आने के लिए दोबारा साइन इन करना होगा।', 'You will need to sign in again to come back.'), tr('लॉगआउट', 'Log out'))) await session.signOut();
         }),

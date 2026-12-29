@@ -49,7 +49,7 @@ Suggested category for both: Auto & Vehicles.
 3. Ask an accountant to check the bills and GST lines, because the mechanic listing mentions GST bills.
 4. Turn on live online payment with Cashfree ([CONNECT.md](CONNECT.md), part 9), because both listings say bills can be paid online. If the apps go out before that, take the online payment lines out first.
 5. Finish Firebase ([CONNECT.md](CONNECT.md)), and add Google Play's own signing key fingerprint once the app is in Play Console. Without it, sign-in fails for people who install from Play.
-6. Connect SMS, because driver screenshot 4 and the driver video show the line "The owner is told in the app and by SMS".
+6. Make driver screenshot 4 and the driver video again. The ones here still show "The owner is told in the app and by SMS", and the launch is without SMS.
 7. Prepare the reviewer's Google account, see below.
 8. Add a support email. It is public on the listing.
 9. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
@@ -65,6 +65,14 @@ People sign in with Google, so a test phone number does not work. Make one new G
 3. Sign in to the mechanic app with it, finish the profile, and approve its documents in the CRM. Otherwise reviewers cannot go online.
 4. For each app, write the email and password in Play Console, App content, App access. Add in English: "Tap Continue with Google and choose this account."
 5. Keep the account working after the review, because Google checks updates too. Never put the password in this repository.
+
+## Messages between users
+
+Google's [user generated content policy](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en) applies because drivers, owners and mechanics write to each other. For the content rating and any question from the review:
+
+- Users can block each other: the menu at the top of the chat, "Block this user". Undo it in Profile, Blocked people.
+- Users can report a person (same menu) or one message (the flag next to it). Reports arrive in the CRM under User reports, where staff can hide the message and close the account. Somebody has to read them every day.
+- Nobody can write before accepting the terms, which say what is not allowed. The website with `/en/terms` and `/hi/terms` must be online.
 
 ## Data safety answers (draft)
 

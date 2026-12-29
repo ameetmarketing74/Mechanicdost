@@ -4,6 +4,7 @@ import { Logo } from '@md/web';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { DeskAlerts } from '@/components/desk-alerts';
 import { useApi } from '@/lib/api';
 import { Me } from '@/lib/me';
 import { ROLES } from '@/lib/names';
@@ -14,6 +15,7 @@ const MENU: [string, string, string, string[]][] = [
   ['/live', 'Live board', 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z', ['dispatcher']],
   ['/jobs', 'Jobs', 'M6 2h9l5 5v15H6zm3 9v2h8v-2zm0 4v2h8v-2z', []],
   ['/disputes', 'Disputes', 'M5 3v18h2v-7h12l-3-4.5L19 5H7V3z', ['dispatcher', 'finance']],
+  ['/user-reports', 'User reports', 'M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z', ['dispatcher']],
   ['/mechanics', 'Mechanics', 'M21 6.5a5 5 0 0 1-6.6 4.8L7.6 18a2 2 0 0 1-2.8-2.8l6.8-6.8A5 5 0 0 1 17.5 2l-3 3 .5 2.5 2.5.5z', ['dispatcher', 'verifier', 'sales', 'finance']],
   ['/documents', 'ID review', 'M3 5h18v14H3zm3 3v5h5V8zm0 7v1h5v-1zm8-6v2h5V9zm0 4v2h5v-2z', ['verifier']],
   ['/photos', 'Photo audit', 'M9 4 7.5 6H3v14h18V6h-4.5L15 4zm3 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', ['verifier']],
@@ -36,7 +38,7 @@ export default function DeskLayout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const allowed = MENU.filter(([, , , roles]) => roles.length === 0 || me?.staffRole === 'admin' || roles.includes(me?.staffRole));
   const badges = useApi(me ? 'admin/dashboard' : null, 30).data?.now;
-  const count: Record<string, number> = { '/live': Number(badges?.waiting ?? 0), '/documents': Number(badges?.documents ?? 0), '/disputes': Number(badges?.disputes ?? 0), '/leads': Number(badges?.leads ?? 0) };
+  const count: Record<string, number> = { '/live': Number(badges?.waiting ?? 0), '/documents': Number(badges?.documents ?? 0), '/disputes': Number(badges?.disputes ?? 0), '/user-reports': Number(badges?.user_reports ?? 0), '/leads': Number(badges?.leads ?? 0) };
   if (!me) return <p className="empty">{error ?? 'Loading'}</p>;
   return <Me value={{ role: me.staffRole, name: me.name }}><div className="desk">
     <aside className={open ? 'open' : ''}>
@@ -45,6 +47,6 @@ export default function DeskLayout({ children }: { children: ReactNode }) {
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} fill="currentColor" fillRule="evenodd" /></svg>{label}{count[href] ? <b className={href === '/live' ? 'hot' : ''}>{count[href]}</b> : null}</Link>)}</nav>
       <div className="who"><span><strong>{me.name}</strong><small>{ROLES[me.staffRole]}</small></span><button onClick={async () => { await fetch('/api/logout', { method: 'POST' }); location.href = '/login'; }}>Sign out</button></div>
     </aside>
-    <main>{children}</main>
+    <main>{['admin', 'dispatcher'].includes(me.staffRole) && <DeskAlerts me={me.id} />}{children}</main>
   </div></Me>;
 }

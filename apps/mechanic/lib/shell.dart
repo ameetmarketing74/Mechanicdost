@@ -73,7 +73,7 @@ class _ShellState extends State<Shell> {
       if (jobId != null && mounted) await push<void>(context, JobScreen(jobId));
       await _refresh();
     } on ApiException {
-      // Tried again in a few seconds. SMS and calls also reach the mechanic.
+      // Tried again in a few seconds. A notification also reaches the mechanic.
     }
   }
 

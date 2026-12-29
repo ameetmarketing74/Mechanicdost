@@ -7,7 +7,7 @@ import 'google.dart';
 import 'session.dart';
 
 /// Notifications for when the app is closed. They need `google-services.json` from the owner's
-/// Firebase project; without it the app works the same and SMS and calls carry the alerts.
+/// Firebase project; without it the app works the same and people see news only while it is open.
 class Push {
   Push._();
   static final instance = Push._();

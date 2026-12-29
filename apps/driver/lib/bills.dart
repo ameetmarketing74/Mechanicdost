@@ -72,7 +72,7 @@ class _SendBillScreenState extends State<SendBillScreen> {
         ],
         TextField(controller: _note, minLines: 1, maxLines: 3, maxLength: 300, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('मालिक के लिए नोट (वैकल्पिक)', 'Note for the owner (optional)'), counterText: '')),
         const SizedBox(height: 14),
-        Notice(_hasOwner ? tr('मालिक को ऐप में और SMS से खबर मिलेगी।', 'The owner is told in the app and by SMS.') : tr('बिल का लिंक आपके WhatsApp से जाएगा। मालिक को ऐप की ज़रूरत नहीं।', 'The link goes from your own WhatsApp. The owner does not need the app.')),
+        Notice(_hasOwner ? tr('मालिक को ऐप में खबर मिलेगी।', 'The owner is told in the app.') : tr('बिल का लिंक आपके WhatsApp से जाएगा। मालिक को ऐप की ज़रूरत नहीं।', 'The link goes from your own WhatsApp. The owner does not need the app.')),
       ],
     );
   }

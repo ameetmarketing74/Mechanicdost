@@ -8,6 +8,7 @@ export const MAKES = ['Tata', 'Ashok Leyland', 'BharatBenz', 'Eicher', 'Mahindra
 export const DOCUMENTS: Record<string, string> = { pan: 'PAN card', driving_licence: 'Driving licence', voter_id: 'Voter ID', address_proof: 'Address proof', reference: 'Reference letter' };
 export const ID_CHECK: Record<string, [string, 'good' | 'warn' | 'bad' | 'quiet']> = { approved: ['ID checked', 'good'], pending: ['Documents waiting', 'warn'], refused: ['Refused', 'bad'], not_submitted: ['No documents', 'quiet'] };
 export const DISPUTE: Record<string, string> = { same_fault: 'Same fault came back', wrong_bill: 'Wrong bill', behaviour: 'Behaviour', payment: 'Not paid', other: 'Other' };
+export const REPORT: Record<string, string> = { abuse: 'Abusive or insulting', threat: 'Threat', sexual: 'Sexual content', fraud: 'Fraud or cheating', spam: 'Spam or advertising', other: 'Something else' };
 export const EVENTS: Record<string, string> = {
   created: 'Help requested', wave_started: 'Alerted nearby mechanics', accepted: 'Mechanic accepted', en_route: 'Mechanic set off', late: 'Mechanic running late', search_restarted: 'Search started again', no_supply: 'No mechanic found',
   arrived: 'Mechanic arrived', estimate_sent: 'Estimate sent', estimate_approved: 'Estimate approved', estimate_rejected: 'Estimate rejected', repairing: 'Repair started', work_done: 'Repair finished', completed: 'Customer confirmed the work',

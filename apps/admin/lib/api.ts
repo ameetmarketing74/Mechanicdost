@@ -23,8 +23,8 @@ export async function send<T = any>(method: string, path: string, body?: unknown
   return data;
 }
 
-/** Loads a list or record and keeps it fresh while the page is open. */
-export function useApi<T = any>(path: string | null, everySeconds = 0) {
+/** Loads a list or record and keeps it fresh while the page is open, or also behind other windows with `whenHidden`. */
+export function useApi<T = any>(path: string | null, everySeconds = 0, whenHidden = false) {
   const [state, set] = useState<{ path: string | null; data?: T; error?: string }>({ path });
   const current = useRef(path);
   current.current = path;
@@ -40,8 +40,8 @@ export function useApi<T = any>(path: string | null, everySeconds = 0) {
   useEffect(() => {
     void reload();
     if (!everySeconds) return;
-    const timer = setInterval(() => { if (!document.hidden) void reload(); }, everySeconds * 1000);
+    const timer = setInterval(() => { if (whenHidden || !document.hidden) void reload(); }, everySeconds * 1000);
     return () => clearInterval(timer);
-  }, [reload, everySeconds]);
+  }, [reload, everySeconds, whenHidden]);
   return { data: state.path === path ? state.data : undefined, error: state.path === path ? state.error : undefined, reload };
 }

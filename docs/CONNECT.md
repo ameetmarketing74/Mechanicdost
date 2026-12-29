@@ -56,7 +56,13 @@ Build with `apps/Dockerfile`, or on a Next.js host with `apps/website` and `apps
 
 ## 4. SMS and calls
 
-The apps sign in with Google (step 5), so SMS is not needed to go live. Until it is connected, SMS alerts and calls are not sent: truck owners get no SMS links to approve an estimate, and a mechanic whose app is closed is alerted only by notification.
+The apps sign in with Google (step 5), so SMS is not needed to go live. The launch is without SMS, and nothing in the apps, website or CRM promises one. What carries the news instead:
+
+- Drivers, owners and mechanics: a notification, and the app itself. An owner approves an estimate in the app. If notifications are off on their phone, the driver is asked to call them.
+- Mechanics: a loud notification for a new job. There is no automated call.
+- Our own team: alerts at the top of every CRM page, with a sound. A dispatcher must keep the CRM open, because nothing reaches a closed browser.
+
+When you connect SMS, name the provider's work in the privacy policy again (`apps/website/lib/legal.ts`).
 
 To bring back login by mobile number and code as well, connect SMS and set `SMS_LOGIN=on`. The API refuses to start if it is on without a provider.
 

@@ -325,6 +325,12 @@ describe('back office', () => {
     await housekeeping();
     expect((await c.ok('GET', `/jobs/${id}`)).status).toBe('closed');
   });
+  it('shows emergencies in the CRM, where no push or SMS arrives', async () => {
+    const { c, id } = await accepted();
+    await c.ok('POST', `/jobs/${id}/check-in`, { safe: false });
+    expect(await admin.ok('GET', '/admin/alerts')).toMatchObject([{ reason: 'emergency reported by driver', job_id: id }]);
+    expect((await c.raw('GET', '/admin/alerts')).status).toBe(403);
+  });
   it('answers every read screen', async () => {
     await completed();
     for (const path of ['dashboard', 'live', 'jobs', 'mechanics', 'documents', 'customers', 'leads', 'rates', 'money', 'disputes', 'audits', 'coverage', 'settings']) {
@@ -457,7 +463,7 @@ describe('Google sign-in', () => {
     expect(await c.ok('GET', '/me')).toMatchObject({ phone: null, email: 'a@example.com', name: null });
     expect((await c.raw('GET', '/vehicles')).body.error).toBe('phone_needed');
     expect((await c.raw('POST', '/vehicles', truck)).status).toBe(403);
-    await c.ok('POST', '/me/consent', { version: '1', granted: true });
+    await c.ok('POST', '/me/consent', { version: '2', granted: true });
     await c.ok('POST', '/me/phone', { phone: '98765 00001' });
     await c.ok('POST', '/vehicles', truck);
     const again = await google('A@example.com', 'mechanic');
@@ -492,7 +498,7 @@ describe('Google sign-in', () => {
     expect(code).toMatch(/^\d{6}$/);
     await owner.ok('PATCH', `/vehicles/${vehicle.id}`, { driverId: id });
     const c = await google('driver@example.com'), try_ = (x?: string) => c.raw('POST', '/me/phone', { phone: '9876500021', ...(x && { code: x }) });
-    await c.ok('POST', '/me/consent', { version: '1', granted: true });
+    await c.ok('POST', '/me/consent', { version: '2', granted: true });
     expect((await try_()).body.error).toBe('phone_known');
     // Another owner cannot get a code for a driver who already belongs to someone.
     const other = await google('other@example.com');
@@ -756,6 +762,126 @@ describe('truck records', () => {
     for (const path of ['bills', 'reports', 'papers', 'announcements']) await admin.ok('GET', `/admin/${path}`);
     const month = new Date(Date.now() + 19_800_000).toISOString().slice(0, 7);
     expect(await admin.ok('GET', `/admin/bills.csv?month=${month}`)).toContain('MD-');
+  });
+});
+
+describe('block and report', () => {
+  const say = (c: Client, id: string, body: string) => c.ok('POST', `/jobs/${id}/messages`, { body });
+  const read = async (c: Client, id: string) => (await c.ok('GET', `/jobs/${id}/chat`)).messages.map((m: any) => m.body);
+
+  it('stops messages between two people but lets the repair go on', async () => {
+    const { m, c, id } = await accepted();
+    await say(c, id, 'At the toll'); await say(m, id, 'Rude words');
+    expect((await c.ok('GET', `/jobs/${id}/chat`)).people).toMatchObject([{ id: m.id, role: 'mechanic', blocked: false }]);
+    await c.ok('POST', `/jobs/${id}/block`, { userId: m.id });
+    await c.ok('POST', `/jobs/${id}/block`, { userId: m.id }); // a repeated tap is harmless
+    expect(await read(c, id)).toEqual(['At the toll']);
+    expect(await read(m, id)).toEqual(['At the toll', 'Rude words']); // the mechanic still needs what was said before
+    for (const who of [c, m]) {
+      expect((await who.raw('POST', `/jobs/${id}/messages`, { body: 'Hello' })).body.error).toBe('chat_closed');
+      expect((await who.ok('GET', `/jobs/${id}/chat`)).can_write).toBe(false);
+      expect((await who.ok('POST', `/jobs/${id}/call`)).phone).toBeTruthy();
+    }
+    expect(await many(pool, `select 1 from notifications where template = 'ops_alert' and data->>'reason' like '%blocked%' and channel = 'push'`)).toHaveLength(1);
+    // The mechanic cannot tell who blocked whom from the list, and the job reaches the next steps.
+    expect((await m.ok('GET', `/jobs/${id}/chat`)).people[0].blocked).toBe(false);
+    await m.ok('POST', `/jobs/${id}/travel`);
+    await m.ok('POST', `/jobs/${id}/arrive`, { code: (await c.ok('GET', `/jobs/${id}`)).arrival_code });
+    await m.ok('POST', `/jobs/${id}/estimate`, { labourPaise: 50_000, parts: [] });
+    await c.ok('POST', `/jobs/${id}/estimate/approve`);
+    expect((await c.ok('GET', '/me/blocks'))).toMatchObject([{ id: m.id }]);
+    await c.ok('DELETE', `/me/blocks/${m.id}`);
+    await say(m, id, 'Back');
+    expect(await read(c, id)).toEqual(['At the toll', 'Rude words', 'Back']);
+  });
+  it('closes the chat between driver and mechanic even when the owner could still read it', async () => {
+    const owner = await signIn('driver');
+    await owner.ok('PUT', '/fleet', { name: 'Fleet' });
+    const truck = await owner.ok('POST', '/vehicles', { registration: 'HR55A9003', make: 'Tata', class: 'hcv', asOwner: true });
+    const { c } = await driver();
+    const m = await mechanic(admin);
+    const { id } = await owner.ok('POST', '/jobs', sos(truck.id));
+    await pool.query('update jobs set driver_id = $2 where id = $1', [id, c.id]);
+    await tick();
+    await m.ok('POST', `/mechanic/alerts/${(await m.ok('GET', '/mechanic/alerts'))[0].id}/accept`);
+    expect((await m.ok('GET', `/jobs/${id}/chat`)).people.map((p: any) => p.role)).toEqual(['driver', 'owner']);
+    await c.ok('POST', `/jobs/${id}/block`, { userId: m.id });
+    for (const [who, open] of [[c, false], [m, false], [owner, true]] as const) expect((await who.ok('GET', `/jobs/${id}/chat`)).can_write).toBe(open);
+  });
+  it.each(['driver', 'mechanic'])('never matches the pair again when the %s blocks, not by hand either', async (who) => {
+    const { m, c, vehicle, id } = await completed();
+    await (who === 'driver' ? c.ok('POST', `/jobs/${id}/block`, { userId: m.id }) : m.ok('POST', `/jobs/${id}/block`, { userId: c.id }));
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    const other = await mechanic(admin);
+    // Even a warranty repair, which first calls the same mechanic, goes to somebody else.
+    const again = (await c.ok('POST', '/jobs', sos(vehicle.id, { reworkOf: id }))).id;
+    await tick();
+    expect(await m.ok('GET', '/mechanic/alerts')).toHaveLength(0);
+    expect(await other.ok('GET', '/mechanic/alerts')).toHaveLength(1);
+    expect((await admin.ok('GET', `/admin/jobs/${again}/mechanics`)).map((x: any) => x.id)).toEqual([other.id]);
+    expect((await admin.raw('POST', `/admin/jobs/${again}/assign`, { mechanicId: m.id })).body.error).toBe('mechanic_unavailable');
+  });
+  it('refuses an accept when the block is newer than the alert', async () => {
+    const { m, c, vehicle, id } = await completed();
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    await c.ok('POST', '/jobs', sos(vehicle.id));
+    await tick();
+    const [alert] = await m.ok('GET', '/mechanic/alerts');
+    await c.ok('POST', `/jobs/${id}/block`, { userId: m.id });
+    expect((await m.raw('POST', `/mechanic/alerts/${alert.id}/accept`)).body.error).toBe('job_taken');
+  });
+  it('covers every truck of an owner who blocks a mechanic', async () => {
+    const owner = await signIn('driver');
+    await owner.ok('PUT', '/fleet', { name: 'Fleet' });
+    const truck = await owner.ok('POST', '/vehicles', { registration: 'HR55A9001', make: 'Tata', class: 'hcv', asOwner: true });
+    const second = await owner.ok('POST', '/vehicles', { registration: 'HR55A9002', make: 'Tata', class: 'hcv', asOwner: true });
+    const m = await mechanic(admin);
+    const { id } = await owner.ok('POST', '/jobs', sos(truck.id));
+    await tick();
+    await m.ok('POST', `/mechanic/alerts/${(await m.ok('GET', '/mechanic/alerts'))[0].id}/accept`);
+    await owner.ok('PUT', `/fleet/preferred/${m.id}`, { preferred: true }).catch(() => {});
+    await owner.ok('POST', `/jobs/${id}/block`, { userId: m.id });
+    await m.ok('POST', `/jobs/${id}/cancel`, { reason: 'x' });
+    await owner.ok('POST', '/jobs', sos(second.id));
+    await tick();
+    expect(await m.ok('GET', '/mechanic/alerts')).toHaveLength(0);
+    expect((await owner.ok('GET', '/fleet')).preferred).toHaveLength(0);
+  });
+  it('sends reports to the CRM, where staff can hide the message and close the account', async () => {
+    const { m, c, id } = await completed();
+    const { id: messageId } = await say(m, id, 'Bad words');
+    const stranger = (await driver()).c;
+    expect((await stranger.raw('POST', `/jobs/${id}/report`, { userId: m.id, reason: 'abuse' })).status).toBe(404);
+    expect((await c.raw('POST', `/jobs/${id}/report`, { userId: stranger.id, reason: 'abuse' })).status).toBe(404);
+    expect((await c.raw('POST', `/jobs/${id}/block`, { userId: c.id })).status).toBe(404);
+    expect((await m.raw('POST', `/jobs/${id}/report`, { userId: c.id, messageId, reason: 'abuse' })).status).toBe(404); // not the driver's message
+    for (let i = 0; i < 2; i++) await c.ok('POST', `/jobs/${id}/report`, { userId: m.id, messageId, reason: 'abuse', note: 'He swore at me' });
+    await c.ok('POST', `/jobs/${id}/report`, { userId: m.id, reason: 'fraud' });
+    const list = await admin.ok('GET', '/admin/user-reports');
+    expect(list).toHaveLength(2);
+    const r = list.find((x: any) => x.message_id);
+    expect(r).toMatchObject({ body: 'Bad words', note: 'He swore at me', reported_is_mechanic: true, reporters: 1 });
+    expect((await admin.ok('GET', '/admin/dashboard')).now.user_reports).toBe(2);
+    expect((await admin.raw('POST', `/admin/user-reports/${r.id}`, { resolution: 'Closed', blockUser: true })).body.error).toBe('open_job');
+    expect((await admin.ok('GET', '/admin/user-reports'))[0].status).toBe('open'); // nothing was half done
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    await admin.ok('POST', `/admin/user-reports/${r.id}`, { resolution: 'Closed', removeMessage: true, blockUser: true });
+    expect((await admin.raw('POST', `/admin/user-reports/${r.id}`, { resolution: 'Again' })).body.error).toBe('already_resolved');
+    expect(await read(c, id)).toEqual([]);
+    expect((await admin.ok('GET', `/jobs/${id}/messages`))[0].body).toBe('Bad words');
+    expect((await m.raw('GET', '/me')).status).toBe(401);
+  });
+  it('keeps chat voice notes out of the job photos, and asks again for the terms after version 1', async () => {
+    const { m, c, id } = await accepted();
+    const voice = await photo(m, 'voice_note', id);
+    await m.ok('POST', `/jobs/${id}/messages`, { mediaId: voice });
+    expect((await c.ok('GET', `/jobs/${id}`)).media).toHaveLength(0);
+    await c.ok('POST', '/me/consent', { version: '1', granted: true });
+    expect((await c.ok('GET', '/me')).consented).toBe(false);
+    await c.ok('POST', '/me/consent', { version: '2', granted: true });
+    expect((await c.ok('GET', '/me')).consented).toBe(true);
+    await pool.query('update messages set removed_at = now()');
+    expect((await c.raw('GET', `/media/${voice}`)).status).toBe(404);
   });
 });
 

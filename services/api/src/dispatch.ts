@@ -10,6 +10,11 @@ const ALERTS_PER_WAVE = 5;
 const VOICE_DELAY_SECONDS = 15;
 const MAX_MISSED_ALERTS = 5;
 
+/** Someone on this job's side and this mechanic have blocked each other, so they never get a job together again. */
+const blockedPair = (mechanic: string) => `exists (select 1 from user_blocks b
+  where (b.blocker_id = ${mechanic} and b.blocked_id in (j.driver_id, j.created_by, (select owner_id from fleets f where f.id = j.fleet_id)))
+     or (b.blocked_id = ${mechanic} and b.blocker_id in (j.driver_id, j.created_by, (select owner_id from fleets f where f.id = j.fleet_id))))`;
+
 /** Mechanics who could take this job now, nearest first. `ignoreRadius` is for the ops desk's own search. */
 export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadius = false, sameAsJob: string | null = null): Promise<Row[]> {
   return many(db,
@@ -24,6 +29,7 @@ export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadiu
      cross join lateral (select case when m.last_seen_at > now() - interval '2 hours'
        then coalesce(m.last_location, m.base) else m.base end as at) p
      where j.id = $1 and ($5::uuid is null or m.user_id = (select mechanic_id from jobs where id = $5)) and m.suspended_at is null and m.id_check = 'approved'
+       and not ${blockedPair('m.user_id')}
        and (j.fault = 'other' or j.fault = any(m.skills))
        and st_dwithin(at, j.location, $2)
        and ($3 or (
@@ -132,6 +138,8 @@ export async function accept(db: Db, attemptId: string, mechanicId: string): Pro
 export async function assign(
   db: Db, jobId: string, mechanicId: string, distanceM: number, minutes: number, from: string[], actorId: string,
 ) {
+  // The block may be newer than the alert.
+  if (await one(db, `select 1 from jobs j where j.id = $1 and ${blockedPair('$2')}`, [jobId, mechanicId])) throw conflict('job_taken');
   const job = await one(db,
     `update jobs set status = 'accepted', mechanic_id = $2, distance_m = $3, eta_minutes = $4,
        accepted_at = now(), wave_ends_at = null

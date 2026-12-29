@@ -10,7 +10,6 @@ import 'bills.dart';
 import 'home.dart';
 import 'sos_flow.dart';
 
-const websiteUrl = String.fromEnvironment('WEBSITE_URL', defaultValue: 'http://localhost:3000');
 
 /// One job from search to receipt. The body follows the job's status.
 class JobScreen extends StatelessWidget {
@@ -274,7 +273,7 @@ class _JobView {
         ] else if (estimate != null) ...[
           Heading(tr('खर्च का अनुमान', 'Estimate'),
               trailing: estimate['version'] as int > 1 ? Tag.quiet(tr('बदला हुआ ${estimate['version']}', 'Revision ${estimate['version']}')) : null),
-          if (job.status == 'estimate_sent' && !job.canApprove) ...[Notice(tr('यह रकम ट्रक मालिक की सीमा से ज़्यादा है। उन्हें खबर भेज दी है।', 'This is above the owner\'s limit. We have told them.'), icon: Icons.hourglass_top_rounded), const SizedBox(height: 10)],
+          if (job.status == 'estimate_sent' && !job.canApprove) ...[Notice(tr('यह रकम मालिक की सीमा से ज़्यादा है। उन्हें ऐप में खबर भेज दी है। जल्दी हो तो उन्हें कॉल करें।', 'This is above the owner\'s limit. We have told them in the app. Call them if it is urgent.'), icon: Icons.hourglass_top_rounded), const SizedBox(height: 10)],
           if (job.status == 'estimate_sent' && (estimate['total_paise'] as int) > (job.data['range_max_paise'] as int)) ...[
             Notice(tr('शुरुआती अनुमान ${money(job.data['range_min_paise'] as num)} – ${money(job.data['range_max_paise'] as num)} था, पार्ट्स अलग से।', 'The first range was ${money(job.data['range_min_paise'] as num)} – ${money(job.data['range_max_paise'] as num)}, plus parts.')), const SizedBox(height: 10),
           ],

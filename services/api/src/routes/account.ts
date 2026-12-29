@@ -58,8 +58,9 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.get('/me', async (request) => {
     const user = await currentUser(request, undefined, true);
+    // Version 1 did not include the terms of use, so those people are asked once more.
     const consent = await one(pool,
-      `select granted from consents where user_id = $1 and purpose = 'service' order by id desc limit 1`, [user.id]);
+      `select granted and version <> '1' as granted from consents where user_id = $1 and purpose = 'service' order by id desc limit 1`, [user.id]);
     const fleet = await one(pool, 'select id, name, approval_limit_paise from fleets where owner_id = $1', [user.id]);
     const email = (await one(pool, 'select email from users where id = $1', [user.id]))!.email;
     return { ...user, email, consented: consent?.granted ?? false, fleet: fleet ?? null };
@@ -169,7 +170,10 @@ export async function accountRoutes(app: FastifyInstance) {
     const { id } = s.params.parse(request.params);
     const media = await one(pool, 'select * from media where id = $1', [id]);
     if (!media) throw notFound();
-    if (media.job_id) await loadJob(pool, media.job_id, user);
+    if (media.job_id) {
+      const { viewer } = await loadJob(pool, media.job_id, user);
+      if (viewer !== 'staff' && await one(pool, 'select 1 from messages where media_id = $1 and removed_at is not null', [id])) throw notFound();
+    }
     else if (media.kind === 'kyc') {
       const verifier = user.staffRole === 'admin' || user.staffRole === 'verifier';
       if (media.owner_id !== user.id && !verifier) throw notFound();

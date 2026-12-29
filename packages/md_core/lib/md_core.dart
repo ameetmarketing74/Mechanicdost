@@ -1,6 +1,7 @@
 export 'src/api.dart';
 export 'src/art.dart';
 export 'src/auth_flow.dart';
+export 'src/bill.dart';
 export 'src/chat.dart';
 export 'src/format.dart';
 export 'src/job.dart';

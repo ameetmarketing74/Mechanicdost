@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { readLink } from '../auth.ts';
+import { billByToken } from '../bills.ts';
 import { many, one, pool, tx } from '../db.ts';
 import { gone, notFound } from '../errors.ts';
 import { decideEstimate } from '../jobs.ts';
@@ -45,6 +46,14 @@ export async function publicRoutes(app: FastifyInstance) {
     const ended = job.closed_at ?? job.completed_at;
     if (ended && Date.now() - ended.getTime() > 86_400_000) throw gone();
     return job;
+  });
+
+  /** The bill, from the link on it. The token cannot be guessed, and phone numbers are left out for app jobs. */
+  app.get('/public/bills/:token', async (request) => {
+    const bill = await billByToken(pool, z.object({ token: z.string().max(40) }).parse(request.params).token);
+    if (!bill) throw notFound();
+    const { id, job_id, ...rest } = bill;
+    return rest;
   });
 
   async function estimateFrom(token: string) {

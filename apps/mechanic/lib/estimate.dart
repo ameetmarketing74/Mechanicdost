@@ -25,12 +25,22 @@ class EstimateScreen extends StatefulWidget {
 
 class _EstimateScreenState extends State<EstimateScreen> {
   late final _old = widget.job.estimate;
-  late final _labour = TextEditingController(text: _old == null ? '' : '${(_old['labour_paise'] as int) ~/ 100}');
+  late final _labour = TextEditingController(text: _old == null ? '' : rupeesText(_old['labour_paise'] as int));
   late final _note = TextEditingController(text: _old?['note'] as String?);
   late final List<_Part> _parts = [
     for (final p in ((_old?['parts'] ?? const []) as List).cast<Json>())
-      _Part(name: p['name'] as String, price: '${(p['unit_paise'] as int) ~/ 100}', quantity: p['quantity'] as int, photoId: p['photo_id'] as String?, billId: p['bill_id'] as String?),
+      _Part(name: p['name'] as String, price: rupeesText(p['unit_paise'] as int), quantity: p['quantity'] as int, photoId: p['photo_id'] as String?, billId: p['bill_id'] as String?),
   ];
+
+  late final _free = widget.job.data['free_repair'] == true;
+  List<Json> _saved = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_free) _labour.text = '0';
+    session.api.get('/mechanic/parts').then((v) { if (mounted) setState(() => _saved = (v as List).cast<Json>()); }, onError: (_) {});
+  }
 
   @override
   void dispose() {
@@ -66,10 +76,12 @@ class _EstimateScreenState extends State<EstimateScreen> {
       ]),
       children: [
         if (_old != null) ...[Notice(tr('खर्च ज़्यादा बढ़ने पर ग्राहक की नई मंज़ूरी लगेगी।', 'A large increase needs the customer\'s approval again.')), const SizedBox(height: 14)],
-        TextField(controller: _labour, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), style: textOf(context).headlineMedium, decoration: InputDecoration(labelText: tr('मज़दूरी', 'Labour'), prefixText: '₹ ')),
-        if (job.data['labour_min_paise'] != null) Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('आम तौर पर ${money(job.data['labour_min_paise'] as num)} – ${money(job.data['labour_max_paise'] as num)}', 'Usually ${money(job.data['labour_min_paise'] as num)} – ${money(job.data['labour_max_paise'] as num)}'), style: textOf(context).bodySmall)),
+        if (_free) Notice(tr('वारंटी में मज़दूरी और आने का खर्च नहीं लगता। सिर्फ नए पार्ट्स जोड़ें।', 'Labour and visit are free under your warranty. Add only new parts.'), title: tr('वारंटी का काम', 'Warranty job'), icon: Icons.verified_rounded)
+        else TextField(controller: _labour, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), style: textOf(context).headlineMedium, decoration: InputDecoration(labelText: tr('मज़दूरी', 'Labour'), prefixText: '₹ ')),
+        if (!_free && job.data['labour_min_paise'] != null) Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 0), child: Text(tr('आम तौर पर ${money(job.data['labour_min_paise'] as num)} – ${money(job.data['labour_max_paise'] as num)}', 'Usually ${money(job.data['labour_min_paise'] as num)} – ${money(job.data['labour_max_paise'] as num)}'), style: textOf(context).bodySmall)),
         Heading(tr('पार्ट्स', 'Parts'), trailing: TextButton.icon(onPressed: () => setState(() => _parts.add(_Part())), icon: const Icon(Icons.add_rounded), label: Text(tr('जोड़ें', 'Add')))),
         if (_parts.isEmpty) Text(tr('पार्ट लगे तो यहां जोड़ें। फोटो और बिल बाद में भी डाल सकते हैं।', 'Add any parts here. You can add the photo and bill later.'), style: textOf(context).bodyMedium?.copyWith(color: MdColors.muted)),
+        SavedParts(_saved, skip: {for (final p in _parts) p.name.text.trim().toLowerCase()}, onPick: (p) => setState(() => _parts.add(_Part(name: p['name'] as String, price: rupeesText(p['unit_paise'] as int))))),
         for (final (i, p) in _parts.indexed) Padding(key: ObjectKey(p), padding: const EdgeInsets.only(bottom: 12), child: Panel(child: Column(children: [
           Row(children: [
             Expanded(child: TextField(controller: p.name, maxLength: 80, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('पार्ट का नाम', 'Part name'), counterText: ''))),
@@ -108,4 +120,23 @@ class PartPhoto extends StatelessWidget {
   final Future<void> Function(PickedFile) onPicked;
   @override
   Widget build(BuildContext context) => id != null ? ServerImage(id!, size: 72) : PhotoAdder(label: label, size: 72, onPicked: onPicked);
+}
+
+/// An amount for a text box: 450, or 450.50 when there are paise.
+String rupeesText(int paise) => paise % 100 == 0 ? '${paise ~/ 100}' : (paise / 100).toStringAsFixed(2);
+
+/// Parts used before, with their last price. One tap adds them.
+class SavedParts extends StatelessWidget {
+  const SavedParts(this.parts, {super.key, required this.onPick, this.skip = const {}});
+  final List<Json> parts;
+  final Set<String> skip;
+  final ValueChanged<Json> onPick;
+  @override
+  Widget build(BuildContext context) {
+    final left = parts.where((p) => !skip.contains((p['name'] as String).toLowerCase())).take(6).toList();
+    return left.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 6, bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(tr('पहले लगाए पार्ट्स', 'Parts you used before'), style: textOf(context).bodySmall), const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [for (final p in left) ActionChip(avatar: const Icon(Icons.add_rounded, size: 18, color: MdColors.green), label: Text('${p['name']} · ${money(p['unit_paise'] as num)}'), onPressed: () => onPick(p))]),
+    ]));
+  }
 }

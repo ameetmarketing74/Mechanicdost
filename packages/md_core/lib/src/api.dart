@@ -33,6 +33,12 @@ class ApiException implements Exception {
         'open_job' => tr('पहले चालू काम पूरा करें।', 'Finish the open job first.'),
         'wrong_status' => tr('काम आगे बढ़ चुका है। स्क्रीन अपडेट हो रही है।', 'The job has moved on. Refreshing.'),
         'invalid_input' => tr('कुछ जानकारी सही नहीं है। फिर देखें।', 'Some details are not right. Please check.'),
+        'bill_paid' => tr('इस बिल का भुगतान दर्ज हो चुका है।', 'This bill already has a payment.'),
+        'no_bill' => tr('बिल अभी तैयार नहीं है।', 'The bill is not ready yet.'),
+        'discount_too_big' => tr('छूट बिल से ज़्यादा है।', 'The discount is more than the bill.'),
+        'gstin_required' => tr('पहले प्रोफाइल में GST नंबर जोड़ें।', 'Add your GST number in Profile first.'),
+        'own_number' => tr('यह आपका अपना नंबर है। मालिक का नंबर डालें।', 'This is your own number. Enter the owner\'s number.'),
+        'warranty_labour' => tr('वारंटी में मज़दूरी नहीं लगती।', 'Labour is free under your warranty.'),
         'no_past_job' => tr('पहले इनके साथ एक काम होना चाहिए।', 'You need one past job with this mechanic.'),
         _ => tr('कुछ गड़बड़ हुई। फिर कोशिश करें।', 'Something went wrong. Please try again.'),
       };

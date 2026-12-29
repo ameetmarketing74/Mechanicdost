@@ -6,6 +6,7 @@ import 'package:md_core/md_core.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'bills.dart';
 import 'home.dart';
 import 'sos_flow.dart';
 
@@ -258,15 +259,21 @@ class _JobView {
       },
       children: [
         _headline(context),
+        if (job.data['free_repair'] == true && !job.finished) ...[const SizedBox(height: 14), Notice(tr('मज़दूरी और आने का खर्च नहीं लगेगा। सिर्फ नए पार्ट्स का पैसा लगेगा।', 'Labour and the visit are free. You pay only for new parts.'), title: tr('वारंटी में मरम्मत', 'Repair under warranty'), icon: Icons.verified_rounded)],
         if (job.status == 'arrived' || job.status == 'estimate_sent' || job.status == 'estimate_approved' || job.status == 'repairing' || job.status == 'work_done') ...[const SizedBox(height: 16), _Progress(job.status)],
         if (job.data['dispute'] case final Json d) ...[
           const SizedBox(height: 14),
           Notice(d['status'] == 'open' ? tr('हमारी टीम आपकी शिकायत देख रही है।', 'Our team is looking into your complaint.') : d['resolution'] as String,
               title: d['status'] == 'open' ? tr('शिकायत दर्ज है', 'Complaint received') : tr('शिकायत का हल', 'Complaint resolved'), icon: Icons.support_agent_rounded),
         ],
-        if (estimate != null) ...[
-          Heading(job.data['invoice'] != null ? tr('बिल', 'Bill') : tr('खर्च का अनुमान', 'Estimate'),
-              trailing: job.data['invoice'] != null ? Text((job.data['invoice'] as Json)['number'] as String, style: textOf(context).bodySmall) : estimate['version'] as int > 1 ? Tag.quiet(tr('बदला हुआ ${estimate['version']}', 'Revision ${estimate['version']}')) : null),
+        if (job.invoice case final Json invoice) ...[
+          Heading(tr('बिल', 'Bill'), trailing: Text(invoice['number'] as String, style: textOf(context).bodySmall)),
+          BillCard(invoice),
+          if (job.viewer == 'driver' && const {'completed', 'paid', 'closed'}.contains(job.status) && job.amount > 0) ...[const SizedBox(height: 10), SendBillCard(job, reload: reload)],
+          if (_underWarranty) ...[const SizedBox(height: 10), _warranty(context)],
+        ] else if (estimate != null) ...[
+          Heading(tr('खर्च का अनुमान', 'Estimate'),
+              trailing: estimate['version'] as int > 1 ? Tag.quiet(tr('बदला हुआ ${estimate['version']}', 'Revision ${estimate['version']}')) : null),
           if (job.status == 'estimate_sent' && !job.canApprove) ...[Notice(tr('यह रकम ट्रक मालिक की सीमा से ज़्यादा है। उन्हें खबर भेज दी है।', 'This is above the owner\'s limit. We have told them.'), icon: Icons.hourglass_top_rounded), const SizedBox(height: 10)],
           if (job.status == 'estimate_sent' && (estimate['total_paise'] as int) > (job.data['range_max_paise'] as int)) ...[
             Notice(tr('शुरुआती अनुमान ${money(job.data['range_min_paise'] as num)} – ${money(job.data['range_max_paise'] as num)} था, पार्ट्स अलग से।', 'The first range was ${money(job.data['range_min_paise'] as num)} – ${money(job.data['range_max_paise'] as num)}, plus parts.')), const SizedBox(height: 10),
@@ -292,6 +299,29 @@ class _JobView {
     await push<bool>(context, RatingScreen(jobId: job.id, title: tr('${job.mechanic!['name']} का काम कैसा रहा?', 'How was ${job.mechanic!['name']}?'),
         details: {'punctuality': tr('समय पर आए', 'On time'), 'price': tr('सही दाम', 'Fair price'), 'quality': tr('अच्छा काम', 'Good work')}));
     await reload();
+  }
+
+  bool get _underWarranty {
+    final until = parseTime(job.invoice?['warranty_until']);
+    return until != null && const {'paid', 'closed'}.contains(job.status) && DateTime.now().isBefore(until);
+  }
+
+  Widget _warranty(BuildContext context) {
+    final until = parseTime(job.invoice!['warranty_until'])!;
+    return Panel(color: MdColors.greenSoft, border: false, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.verified_rounded, color: MdColors.green), const SizedBox(width: 10), Expanded(child: Text(tr('${shortDate(until)} तक वारंटी', 'Under warranty until ${shortDate(until)}'), style: textOf(context).titleMedium))]),
+      const SizedBox(height: 4),
+      Text(tr('वही खराबी फिर आए तो ${job.mechanic!['name']} मज़दूरी नहीं लेंगे। पहले उन्हीं को बुलाएंगे।', 'If the same fault comes back, ${job.mechanic!['name']} repairs it with free labour. We call them first.'), style: textOf(context).bodyMedium),
+      const SizedBox(height: 12),
+      ActionButton(outlined: true, icon: Icons.replay_rounded, label: tr('वही खराबी फिर आ गई', 'The same fault is back'), color: MdColors.green, action: () async {
+        final vehicles = (await session.api.get('/vehicles') as List).cast<Json>();
+        final vehicle = vehicles.where((v) => v['id'] == job.vehicle['id']).firstOrNull;
+        if (!context.mounted) return;
+        if (vehicle == null) return showMessage(context, tr('यह ट्रक अब आपकी सूची में नहीं है।', 'This truck is no longer in your list.'));
+        final id = await push<String>(context, SosFlow(vehicle: vehicle, fault: job.fault, reworkOf: job.id));
+        if (id != null && context.mounted) await push<void>(context, JobScreen(id));
+      }),
+    ]));
   }
 
   Widget _headline(BuildContext context) {
@@ -367,7 +397,7 @@ class PayScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fee = job.status == 'cancelled' ? job.payment('visit_fee') : null;
-    final amount = (fee?['amount_paise'] ?? job.estimate!['total_paise']) as int;
+    final amount = fee?['amount_paise'] as int? ?? job.amount;
     final upi = job.mechanic?['upi_id'] as String?;
     final link = upi == null ? null : upiLink(job, amount);
     final sent = (fee ?? job.payment('job'))?['payer_confirmed_at'] != null;

@@ -9,9 +9,11 @@ import 'sos_queue.dart';
 
 /// Three short steps: safety, fault, place and price. Location starts loading at once.
 class SosFlow extends StatefulWidget {
-  const SosFlow({super.key, required this.vehicle, this.fault});
+  const SosFlow({super.key, required this.vehicle, this.fault, this.reworkOf});
   final Json vehicle;
   final String? fault;
+  /// The earlier job whose repair has failed, when it is under warranty.
+  final String? reworkOf;
   @override
   State<SosFlow> createState() => _SosFlowState();
 }
@@ -70,6 +72,7 @@ class _SosFlowState extends State<SosFlow> {
     final moved = const Distance()(LatLng(position.latitude, position.longitude), pin) > 30;
     final id = await sosQueue.submit({
       'vehicleId': widget.vehicle['id'], 'fault': _fault, 'lat': pin.latitude, 'lng': pin.longitude,
+      if (_fault == widget.fault) 'reworkOf': ?widget.reworkOf,
       if (!moved) 'accuracyM': position.accuracy.round(), if (position.isMocked) 'mockLocation': true,
       'injury': _injury, 'safeSpot': ?_safeSpot, 'loaded': ?_loaded, 'hazardous': _hazardous,
       if (_landmark.text.trim().isNotEmpty) 'landmark': _landmark.text.trim(),
@@ -142,6 +145,7 @@ class _SosFlowState extends State<SosFlow> {
           const SizedBox(height: 14),
           TextField(controller: _landmark, maxLength: 200, decoration: InputDecoration(labelText: tr('पास की पहचान (टोल, ढाबा, किमी)', 'Landmark (toll, dhaba, km stone)'), counterText: '', prefixIcon: const Icon(Icons.signpost_rounded))),
           const SizedBox(height: 14),
+          if (widget.reworkOf != null) ...[Notice(tr('पिछले मैकेनिक आएंगे तो मज़दूरी और आने का खर्च नहीं लगेगा। कोई और आए तो नीचे दिया खर्च लगेगा।', 'If the same mechanic comes, labour and the visit are free. If someone else comes, the prices below apply.'), title: tr('वारंटी में मरम्मत', 'Repair under warranty'), icon: Icons.verified_rounded), const SizedBox(height: 12)],
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               FaultArt(_fault!, size: 48), const SizedBox(width: 12),

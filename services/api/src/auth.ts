@@ -101,7 +101,10 @@ export async function deleteAccount(db: Db, userId: string) {
   // Job and invoice records stay for accounts; the person is no longer identifiable from the user row.
   await db.query(
     `update users set phone = 'deleted:' || id, name = null, push_token = null, deleted_at = now() where id = $1`, [userId]);
-  await db.query('update mechanic_profiles set online = false, base = null, last_location = null, upi_id = null where user_id = $1', [userId]);
+  await db.query('update mechanic_profiles set online = false, base = null, last_location = null, upi_id = null, address = null, gstin = null where user_id = $1', [userId]);
+  await db.query('delete from mechanic_expenses where mechanic_id = $1', [userId]);
+  await db.query('delete from bill_shares where sent_by = $1 or to_user = $1', [userId]);
+  await db.query('delete from vehicle_papers where vehicle_id in (select id from vehicles where created_by = $1 and fleet_id is null)', [userId]);
   await db.query('update vehicles set driver_id = null where driver_id = $1', [userId]);
   await db.query('delete from sessions where user_id = $1', [userId]);
 }

@@ -7,11 +7,11 @@ import 'job_screen.dart';
 import 'shell.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.profile, required this.jobs, required this.refresh, required this.openEarnings});
+  const HomeScreen({super.key, required this.profile, required this.jobs, required this.refresh, required this.openEarnings, required this.openBills});
   final Json profile;
   final List<Json> jobs;
   final Future<void> Function() refresh;
-  final VoidCallback openEarnings;
+  final VoidCallback openEarnings, openBills;
 
   Future<void> _setOnline(BuildContext context, bool online) async {
     try {
@@ -55,6 +55,7 @@ class HomeScreen extends StatelessWidget {
         ]))),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Announcements(),
         for (final j in open) Padding(padding: const EdgeInsets.only(bottom: 12), child: Panel(color: MdColors.marigoldSoft, border: false, onTap: () => push<void>(context, JobScreen(j['id'] as String)).then((_) => refresh()), child: Row(children: [
           FaultArt(j['fault'] as String, size: 52), const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(jobStep(j['status'] as String), style: textOf(context).titleLarge), Text('${plate(j['registration'] as String)} · ${faultName(j['fault'] as String)}', style: textOf(context).bodyMedium)])),
@@ -68,6 +69,15 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: _Stat(Icons.task_alt_rounded, '${profile['jobs_completed']}', tr('काम पूरे', 'jobs done'))),
         ]),
+        const SizedBox(height: 12),
+        Panel(onTap: openBills, child: Row(children: [
+          const CircleAvatar(radius: 26, backgroundColor: MdColors.greenSoft, child: Icon(Icons.receipt_long_rounded, color: MdColors.green, size: 28)), const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('बिल बनाएं', 'Make a bill'), style: textOf(context).titleMedium),
+            Text(tr('अपने किसी भी ग्राहक के लिए, बिना कमीशन', 'For any customer of yours, no commission'), style: textOf(context).bodySmall),
+          ])),
+          const Icon(Icons.chevron_right_rounded),
+        ])),
         Heading(tr('सीखें', 'Learn')),
         for (final g in guides) Padding(padding: const EdgeInsets.only(bottom: 10), child: Panel(padding: const EdgeInsets.all(14), onTap: () => push<void>(context, GuideScreen(g)), child: Row(children: [
           CircleAvatar(radius: 22, backgroundColor: MdColors.greenSoft, child: Icon(g.icon, color: MdColors.green)), const SizedBox(width: 14),

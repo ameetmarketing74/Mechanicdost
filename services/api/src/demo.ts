@@ -61,6 +61,7 @@ export async function seedDemo() {
       for (const d of await admin('GET', '/admin/documents')) await admin('POST', `/admin/documents/${d.id}`, { approve: true });
       await m('POST', '/mechanic/online', { online: true });
     }
+    if (i === 0 || i === 2) await m('PATCH', '/mechanic/profile', { address: i ? 'Near Behror bus stand, Rajasthan' : 'NH-48, Rewari bypass, Haryana', gstin: i ? '08ABCDE1234F1Z5' : '06ABCDE1234F1Z5' });
     mechanics.push(m);
   }
 
@@ -114,6 +115,7 @@ export async function seedDemo() {
     if (until === 'repair') return;
     await photo(m, 'after', jobId, `${look}_after`);
     await m('POST', `/jobs/${jobId}/finish`);
+    await m('POST', `/jobs/${jobId}/bill`, { warrantyDays: 30, ...(labour > 1000 && { discountPaise: 10_000 }), ...(mi === 0 && { gstBps: 1800 }) });
     await d('POST', `/jobs/${jobId}/confirm`);
     if (until === 'done') return;
     await owner('POST', `/jobs/${jobId}/pay`, { method: 'upi', reference: 'DEMO' });
@@ -142,6 +144,27 @@ export async function seedDemo() {
   }
   const [disputed] = await drivers[3]!('GET', '/jobs');
   await drivers[3]!('POST', `/jobs/${disputed.id}/dispute`, { kind: 'same_fault', description: 'Air is leaking from the same tyre again after 40 km.' });
+
+  // A driver who paid from their own pocket asks the owner for the money.
+  const [paid] = await drivers[1]!('GET', '/jobs');
+  await drivers[1]!('POST', `/jobs/${paid.id}/send-bill`, { purpose: 'refund', note: 'नकद मैंने दिए थे' });
+
+  // The mechanics' own books.
+  const date = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  for (const m of mechanics.slice(0, 3)) {
+    await m('POST', '/mechanic/bills', { buyerName: 'Balwan Tractors', buyerPhone: '+919811000051', registration: 'HR47C5521', items: [{ name: 'Clutch plate change', quantity: 1, unitPaise: 250_000, labour: true }, { name: 'Clutch plate', quantity: 1, unitPaise: 480_000 }], warrantyDays: 30 });
+    await m('POST', '/mechanic/bills', { buyerName: 'Om Prakash', registration: 'RJ02GB3345', items: [{ name: 'Puncture', quantity: 2, unitPaise: 20_000, labour: true }], paid: 'cash' });
+    await m('POST', '/mechanic/expenses', { kind: 'parts', amountPaise: 320_000, spentOn: date(0), note: 'Tubes and patches' });
+    await m('POST', '/mechanic/expenses', { kind: 'fuel', amountPaise: 60_000, spentOn: date(0) });
+  }
+
+  // Truck papers and service records.
+  const papers: [string, number][][] = [[['insurance', 6], ['fitness', 210], ['pollution', -2], ['permit', 24], ['rc', 3000]], [['insurance', 120], ['pollution', 18]], [['fitness', 3]], [['insurance', 300]]];
+  for (const [i, list] of papers.entries()) for (const [kind, days] of list) await owner('PUT', `/vehicles/${trucks[i].id}/papers/${kind}`, { expiresOn: date(days), ...(kind === 'insurance' && { number: `POL${20260 + i}` }) });
+  for (const [kind, done, costPaise, odometerKm, next, note] of [['engine_oil', -88, 1_150_000, 184_200, 4, '15W-40, 26 litres'], ['greasing', -30, 60_000, 189_900, 30, undefined], ['tyres', -61, 4_400_000, 187_100, undefined, 'Two rear tyres']] as const) {
+    await owner('POST', `/vehicles/${trucks[0].id}/services`, { kind, doneOn: date(done), costPaise, odometerKm, ...(next && { nextOn: date(next) }), ...(note && { note }) });
+  }
+  await admin('POST', '/admin/announcements', { audience: 'all', titleHi: 'सुबह घना कोहरा', titleEn: 'Dense fog in the morning', bodyHi: 'NH-48 पर सुबह 9 बजे तक धीरे चलें और फॉग लाइट जलाएं।', bodyEn: 'Drive slowly on NH-48 until 9 am and keep fog lights on.', days: 5 });
 
   // One job at each live stage.
   const live = await raise(0, 'tyre', 28.095, 76.63, 'Rewari toll plaza, NH-48', { ewayExpiresAt: new Date(Date.now() + 7.4 * 3_600_000).toISOString() });

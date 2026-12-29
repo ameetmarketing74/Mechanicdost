@@ -63,4 +63,7 @@ node tools/screenshots/apps.mjs en screenshots b-repair              # one full 
 - A mechanic sees the customer's number only while a job is open, and their live position is shared only on the way to a job.
 - Work cannot start without an approved estimate. A total more than 20% above the approved one needs a new approval, and one above the owner's limit needs the owner.
 - A job cannot be finished without a photo of the work, and a photo and bill for each part.
+- A bill for an app job copies the approved estimate, so it can be lower but never higher. It is locked once a payment is recorded. A mechanic's own bills are cancelled, never deleted, and the CRM does not show them.
+- GST is inside the prices and appears only when the mechanic has a GSTIN. Commission is on labour, visit and night fee, less any discount.
+- Under warranty, the first alert goes only to the mechanic who did the repair, and their labour and visit are free.
 - Prices, commission, alert timing and night hours are changed in the CRM, not in code.

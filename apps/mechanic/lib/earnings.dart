@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
+import 'expenses.dart';
+
 class EarningsScreen extends StatelessWidget {
   const EarningsScreen({super.key});
   @override
@@ -27,6 +29,8 @@ class EarningsScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(tr('सिर्फ मज़दूरी और आने के खर्च पर लगता है, पार्ट्स पर नहीं। हमारी टीम इसे हर हफ्ते लेगी।', 'Charged on labour and visit fees only, never on parts. Our team collects it every week.'), style: textOf(context).bodyMedium),
             ])),
+            const SizedBox(height: 12),
+            MonthAccount(e['account'] as Json, (e['expenses'] as List).cast<Json>(), reload: reload),
             if (ledger.isNotEmpty) ...[
               Heading(tr('कमीशन का हिसाब', 'Commission record')),
               Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Column(children: [

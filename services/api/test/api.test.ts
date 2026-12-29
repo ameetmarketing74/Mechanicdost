@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { housekeeping, tick } from '../src/background.ts';
 import { many, one, pool } from '../src/db.ts';
 import { notifyDispatchers, sendDue } from '../src/notify.ts';
@@ -335,6 +335,143 @@ describe('back office', () => {
     expect((await c.raw('GET', '/me')).status).toBe(401);
     expect(await many(pool, 'select 1 from invoices')).toHaveLength(1);
     await signIn('driver', c.phone); // the number can be used afresh
+  });
+});
+
+describe('bills', () => {
+  /** A finished repair whose bill the mechanic made: labour 500 + visit 200 + part 1000, less 100. */
+  async function billed(extra: object = {}) {
+    const j = await arrived();
+    await j.m.ok('POST', `/jobs/${j.id}/estimate`, { labourPaise: 50_000, parts: [] });
+    await j.c.ok('POST', `/jobs/${j.id}/estimate/approve`);
+    await j.m.ok('POST', `/jobs/${j.id}/repair`);
+    expect((await j.m.raw('POST', `/jobs/${j.id}/bill`, {})).body.error).toBe('wrong_status');
+    await photo(j.m, 'after', j.id);
+    await j.m.ok('POST', `/jobs/${j.id}/finish`);
+    await j.m.ok('POST', `/jobs/${j.id}/bill`, { discountPaise: 10_000, warrantyDays: 15, ...extra });
+    await j.c.ok('POST', `/jobs/${j.id}/confirm`);
+    return j;
+  }
+  it('uses the discounted bill for payment, commission and the public link', async () => {
+    const { m, c, id } = await billed();
+    const { invoice } = await c.ok('GET', `/jobs/${id}`);
+    expect(invoice).toMatchObject({ total_paise: 60_000, discount_paise: 10_000, warranty_days: 15, paid: false, upi_id: 'mechanic@upi' });
+    const open = await new Client('').ok('GET', `/public/bills/${invoice.token}`);
+    expect(open.number).toBe(invoice.number);
+    expect(JSON.stringify(open)).not.toContain(m.phone);
+    expect(JSON.stringify(open)).not.toContain(c.phone);
+    expect((await m.raw('POST', `/jobs/${id}/bill`, { discountPaise: 70_001 })).body.error).toBe('discount_too_big');
+    expect((await c.raw('POST', `/jobs/${id}/bill`, {})).status).toBe(403);
+    await m.ok('POST', `/jobs/${id}/bill`, { discountPaise: 20_000, warrantyDays: 15 });
+    await c.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    expect((await m.raw('POST', `/jobs/${id}/bill`, {})).body.error).toBe('bill_paid');
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    const after = await c.ok('GET', `/jobs/${id}`);
+    expect(after.invoice).toMatchObject({ number: invoice.number, total_paise: 50_000, paid: true, upi_id: null });
+    expect(after.payments[0].amount_paise).toBe(50_000);
+    expect((await m.ok('GET', '/mechanic/earnings')).due_paise).toBe(7_500); // 15% of 700 less 200
+  });
+  it('shows GST only for a mechanic with a GST number', async () => {
+    const { m, c, id } = await billed();
+    expect((await m.raw('POST', `/jobs/${id}/bill`, { gstBps: 1800 })).body.error).toBe('gstin_required');
+    await m.ok('PATCH', '/mechanic/profile', { gstin: '06ABCDE1234F1Z5' });
+    await m.ok('POST', `/jobs/${id}/bill`, { gstBps: 1800, buyerGstin: '08ABCDE1234F1Z5' });
+    expect((await c.ok('GET', `/jobs/${id}`)).invoice).toMatchObject({ total_paise: 70_000, gst_paise: 10_678, igst: true });
+  });
+  it('lets an owner by phone number pay a bill the driver sent', async () => {
+    const { m, c, id } = await billed();
+    const owner = await signIn('driver'), stranger = await signIn('driver');
+    expect((await c.raw('POST', `/jobs/${id}/send-bill`, { purpose: 'pay' })).body.error).toBe('owner_unknown');
+    await c.ok('POST', `/jobs/${id}/send-bill`, { purpose: 'pay', phone: owner.phone, note: 'Please pay' });
+    const [share] = await owner.ok('GET', '/bills/inbox');
+    expect(share).toMatchObject({ purpose: 'pay', message: 'Please pay', bill: { total_paise: 60_000 } });
+    expect(await stranger.ok('GET', '/bills/inbox')).toHaveLength(0);
+    expect((await stranger.raw('POST', `/bills/inbox/${share.share_id}`, { paid: 'upi' })).status).toBe(409);
+    await owner.ok('POST', `/bills/inbox/${share.share_id}`, {});
+    expect((await c.ok('GET', `/jobs/${id}`)).bill_share.seen_at).not.toBeNull();
+    await owner.ok('POST', `/bills/inbox/${share.share_id}`, { paid: 'upi' });
+    expect((await c.ok('GET', `/jobs/${id}`)).payments[0]).toMatchObject({ method: 'upi', paid_by: owner.id });
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'upi' });
+    // Sending it again to get money back needs no new payment.
+    await c.ok('POST', `/jobs/${id}/send-bill`, { purpose: 'refund', phone: owner.phone });
+    await owner.ok('POST', `/bills/inbox/${share.share_id}`, { paid: 'cash' });
+    expect((await c.ok('GET', `/jobs/${id}`)).bill_share.settled_at).not.toBeNull();
+  });
+  it('repairs the same fault free under warranty, by the same mechanic first', async () => {
+    const { m, c, id, vehicle } = await billed();
+    await m.ok('POST', `/jobs/${id}/pay`, { method: 'cash' });
+    const other = await mechanic(admin);
+    const again = (await c.ok('POST', '/jobs', sos(vehicle.id, { reworkOf: id }))).id;
+    await tick();
+    expect(await other.ok('GET', '/mechanic/alerts')).toHaveLength(0);
+    const [alert] = await m.ok('GET', '/mechanic/alerts');
+    await m.ok('POST', `/mechanic/alerts/${alert.id}/accept`);
+    await m.ok('POST', `/jobs/${again}/travel`);
+    await m.ok('POST', `/jobs/${again}/arrive`, { code: (await c.ok('GET', `/jobs/${again}`)).arrival_code });
+    expect((await m.raw('POST', `/jobs/${again}/estimate`, { labourPaise: 100 })).body.error).toBe('warranty_labour');
+    await m.ok('POST', `/jobs/${again}/estimate`, { labourPaise: 0 });
+    await c.ok('POST', `/jobs/${again}/estimate/approve`);
+    await m.ok('POST', `/jobs/${again}/repair`);
+    await photo(m, 'after', again);
+    await m.ok('POST', `/jobs/${again}/finish`);
+    await c.ok('POST', `/jobs/${again}/confirm`);
+    expect(await c.ok('GET', `/jobs/${again}`)).toMatchObject({ status: 'paid', free_repair: true, invoice: { total_paise: 0 } });
+    // Another fault on the same truck is a normal job.
+    const brake = (await c.ok('POST', '/jobs', sos(vehicle.id, { reworkOf: id, fault: 'brake' }))).id;
+    expect((await one(pool, 'select warranty from jobs where id = $1', [brake]))!.warranty).toBe(false);
+  });
+  it('keeps a mechanic\'s own bills and expenses apart from app jobs', async () => {
+    const m = await mechanic(admin), other = await mechanic(admin);
+    const { id, token } = await m.ok('POST', '/mechanic/bills', { buyerName: 'Gupta Transport', buyerPhone: '9812345678', items: [{ name: 'Tube', quantity: 2, unitPaise: 40_000 }, { name: 'Fitting', quantity: 1, unitPaise: 20_000, labour: true }], discountPaise: 5_000 });
+    const page = await new Client('').ok('GET', `/public/bills/${token}`);
+    expect(page).toMatchObject({ total_paise: 95_000, seller: { phone: m.phone } });
+    expect(JSON.stringify(page)).not.toContain('9812345678');
+    expect((await other.raw('PATCH', `/mechanic/bills/${id}`, { paid: 'cash' })).status).toBe(404);
+    await m.ok('PATCH', `/mechanic/bills/${id}`, { paid: 'cash' });
+    await m.ok('POST', '/mechanic/expenses', { kind: 'fuel', amountPaise: 30_000, spentOn: new Date(Date.now() + 19_800_000).toISOString().slice(0, 10) });
+    const e = await m.ok('GET', '/mechanic/earnings');
+    expect(e.account).toMatchObject({ own_paise: 95_000, expense_paise: 30_000, commission_paise: 0 });
+    expect(await m.ok('GET', '/mechanic/parts')).toEqual([{ name: 'Tube', unit_paise: 40_000, uses: 1 }]);
+    expect(await admin.ok('GET', '/admin/bills')).toHaveLength(0);
+    await m.ok('PATCH', `/mechanic/bills/${id}`, { void: true });
+    expect((await m.ok('GET', '/mechanic/earnings')).account.own_paise).toBe(0);
+  });
+});
+
+describe('truck records', () => {
+  it('keeps papers private to the truck and reminds once per step', async () => {
+    const { c, vehicle } = await driver();
+    const stranger = (await driver()).c;
+    const paper = await photo(c, 'vehicle_paper');
+    const on = (days: number) => new Date(Date.now() + 19_800_000 + days * 86_400_000).toISOString().slice(0, 10);
+    await c.ok('PUT', `/vehicles/${vehicle.id}/papers/insurance`, { number: 'POL-1', expiresOn: on(6), mediaId: paper });
+    expect((await stranger.raw('GET', `/media/${paper}`)).status).toBe(404);
+    expect((await stranger.raw('GET', `/vehicles/${vehicle.id}/record`)).status).toBe(404);
+    expect((await stranger.raw('PUT', `/vehicles/${vehicle.id}/papers/insurance`, { number: 'X' })).status).toBe(404);
+    await c.ok('POST', `/vehicles/${vehicle.id}/services`, { kind: 'engine_oil', doneOn: on(-90), odometerKm: 81_000, costPaise: 950_000, nextOn: on(2) });
+    const record = await c.ok('GET', `/vehicles/${vehicle.id}/record`);
+    expect(record.papers[0]).toMatchObject({ kind: 'insurance', days_left: 6 });
+    expect((await c.ok('GET', '/vehicles'))[0].papers_due).toBe(1);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${on(0)}T06:30:00Z`) });
+    try { await housekeeping(); await housekeeping(); } finally { vi.useRealTimers(); }
+    const sent = await many(pool, `select template from notifications where user_id = $1 and template in ('paper_expiring', 'service_due') order by id`, [c.id]);
+    expect(sent.map((n) => n.template)).toEqual(['paper_expiring', 'service_due']);
+    expect((await admin.ok('GET', '/admin/papers'))[0]).toMatchObject({ days_left: 6, phone: c.phone });
+  });
+  it('shows announcements to the chosen app until they end', async () => {
+    const { c } = await driver();
+    const m = await signIn('mechanic');
+    const { id } = await admin.ok('POST', '/admin/announcements', { audience: 'driver', titleHi: 'सूचना', titleEn: 'Notice', bodyHi: 'कोहरा', bodyEn: 'Fog', days: 2 });
+    expect(await c.ok('GET', '/announcements')).toHaveLength(1);
+    expect(await m.ok('GET', '/announcements')).toHaveLength(0);
+    await admin.ok('POST', `/admin/announcements/${id}/end`);
+    expect(await c.ok('GET', '/announcements')).toHaveLength(0);
+  });
+  it('answers the new CRM pages and exports bills', async () => {
+    await completed();
+    for (const path of ['bills', 'reports', 'papers', 'announcements']) await admin.ok('GET', `/admin/${path}`);
+    const month = new Date(Date.now() + 19_800_000).toISOString().slice(0, 7);
+    expect(await admin.ok('GET', `/admin/bills.csv?month=${month}`)).toContain('MD-');
   });
 });
 

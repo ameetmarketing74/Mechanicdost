@@ -11,6 +11,8 @@ import { fleetRoutes } from './routes/fleet.ts';
 import { jobRoutes } from './routes/jobs.ts';
 import { mechanicRoutes } from './routes/mechanic.ts';
 import { publicRoutes } from './routes/public.ts';
+import { recordRoutes } from './routes/records.ts';
+import { truckRoutes } from './routes/trucks.ts';
 
 export async function buildApp() {
   // trustProxy: the API runs behind one load balancer, so the client address is the last hop it adds.
@@ -29,7 +31,7 @@ export async function buildApp() {
   });
   app.get('/health', async () => { await pool.query('select 1'); return { ok: true }; });
   await app.register(async (v1) => {
-    for (const routes of [accountRoutes, jobRoutes, fleetRoutes, mechanicRoutes, publicRoutes, adminRoutes]) await v1.register(routes);
+    for (const routes of [accountRoutes, jobRoutes, fleetRoutes, mechanicRoutes, truckRoutes, publicRoutes, adminRoutes, recordRoutes]) await v1.register(routes);
   }, { prefix: '/v1' });
   return app;
 }

@@ -33,6 +33,9 @@ const _enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 
 String monthName(int month) => tr(_hiMonths[month - 1], _enMonths[month - 1]);
 String shortDate(DateTime d) => '${d.day} ${monthName(d.month)}';
+String fullDate(DateTime d) => '${shortDate(d)} ${d.year}';
+/// A date without a time, the way the server expects it.
+String isoDay(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 String clock(DateTime d) {
   final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return '$hour:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';

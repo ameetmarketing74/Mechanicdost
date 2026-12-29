@@ -15,6 +15,7 @@ export async function tick() {
 export async function housekeeping() {
   await lateMechanics();
   await ewayWarnings();
+  await truckReminders();
   await pool.query(
     `update jobs j set status = 'closed', closed_at = now() where status = 'paid'
        and completed_at < now() - interval '24 hours'
@@ -23,6 +24,34 @@ export async function housekeeping() {
     `delete from location_pings where created_at < now() - make_interval(days => (select location_retention_days from settings))`);
   await pool.query(`delete from otp_codes where created_at < now() - interval '1 day'`);
   await pool.query('delete from sessions where expires_at < now()');
+}
+
+/** Papers are announced 30, 7 and 1 days before they expire and on the day itself; services three days ahead. Only in the daytime. */
+async function truckReminders() {
+  const hour = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
+  if (hour < 9 || hour >= 20) return;
+  const people = `(select array_agg(distinct x) from unnest(array[v.driver_id, f.owner_id, case when f.id is null then v.created_by end]) x where x is not null)`;
+  await tx(async (db) => {
+    const papers = await many(db,
+      `select p.id, p.kind, v.id as vehicle_id, v.registration, p.expires_on - (now() at time zone 'Asia/Kolkata')::date as days, ${people} as people,
+         (select min(step) from unnest(array[0, 1, 7, 30]) step where step >= p.expires_on - (now() at time zone 'Asia/Kolkata')::date) as step
+       from vehicle_papers p join vehicles v on v.id = p.vehicle_id and v.archived_at is null left join fleets f on f.id = v.fleet_id
+       where p.expires_on - (now() at time zone 'Asia/Kolkata')::date between 0 and 30
+         and (p.reminded_days is null or p.reminded_days > (select min(step) from unnest(array[0, 1, 7, 30]) step where step >= p.expires_on - (now() at time zone 'Asia/Kolkata')::date))
+       limit 200 for update of p skip locked`);
+    for (const p of papers) {
+      await db.query('update vehicle_papers set reminded_days = $2 where id = $1', [p.id, p.step]);
+      for (const person of p.people ?? []) await notify(db, person, 'paper_expiring', { vehicleId: p.vehicle_id, registration: p.registration, kind: p.kind, days: p.days });
+    }
+    const services = await many(db,
+      `select s.id, v.id as vehicle_id, v.registration, ${people} as people from vehicle_services s join vehicles v on v.id = s.vehicle_id and v.archived_at is null left join fleets f on f.id = v.fleet_id
+       where not s.reminded and s.next_on <= (now() at time zone 'Asia/Kolkata')::date + 3
+         and not exists (select 1 from vehicle_services n where n.vehicle_id = s.vehicle_id and n.kind = s.kind and n.done_on > s.done_on) limit 200 for update of s skip locked`);
+    for (const v of services) {
+      await db.query('update vehicle_services set reminded = true where id = $1', [v.id]);
+      for (const person of v.people ?? []) await notify(db, person, 'service_due', { vehicleId: v.vehicle_id, registration: v.registration });
+    }
+  });
 }
 
 async function lateMechanics() {

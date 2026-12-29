@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'bill_form.dart';
 import 'estimate.dart';
 
 /// What the mechanic has to do next, used on the home card and the job page.
@@ -87,6 +88,7 @@ class _JobView {
             FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: MdColors.ink), onPressed: () => _navigate(context), icon: const Icon(Icons.navigation_rounded), label: Text(tr('रास्ता', 'Directions'))),
           ]),
           const SizedBox(height: 14),
+          if (job.data['free_repair'] == true) ...[_warranty(), const SizedBox(height: 12)],
           _truck(context),
           const SizedBox(height: 12),
           _customer(context),
@@ -101,6 +103,8 @@ class _JobView {
       ]),
     );
   }
+
+  Widget _warranty() => Notice(tr('यह आपकी पिछली मरम्मत की वारंटी है। मज़दूरी और आने का खर्च नहीं लगेगा, सिर्फ नए पार्ट्स का।', 'This is under the warranty you gave. Labour and visit are free; only new parts are charged.'), title: tr('वारंटी का काम', 'Warranty job'), icon: Icons.verified_rounded);
 
   Widget _truck(BuildContext context) {
     final v = job.vehicle, media = job.media({'fault_photo', 'voice_note'});
@@ -136,6 +140,7 @@ class _JobView {
     final hasAfter = after.any((m) => m['kind'] == 'after');
     final editable = const {'arrived', 'estimate_sent', 'estimate_approved', 'repairing'}.contains(status);
     Future<void> estimate() => push<void>(context, EstimateScreen(job: job)).then((_) => reload());
+    Future<void> bill() => push<void>(context, JobBillForm(job)).then((_) => reload());
     return MdPage(
       title: tr('काम ${job.number}', 'Job ${job.number}'), onRefresh: reload,
       actions: [if (!job.finished) IconButton(tooltip: '112', onPressed: () => dial('112'), icon: const Icon(Icons.emergency_rounded, color: MdColors.red))],
@@ -143,6 +148,7 @@ class _JobView {
         'arrived' => ActionButton(label: e == null ? tr('अनुमान बनाएं', 'Make the estimate') : tr('नया अनुमान बनाएं', 'Make a new estimate'), icon: Icons.receipt_long_rounded, action: before.isEmpty ? null : estimate),
         'estimate_approved' => ActionButton(label: tr('काम शुरू करें', 'Start the repair'), icon: Icons.build_rounded, action: () => act('repair')),
         'repairing' => ActionButton(label: tr('काम पूरा हुआ', 'The repair is done'), icon: Icons.task_alt_rounded, action: hasAfter && !proofMissing ? () => act('finish') : null),
+        'work_done' => ActionButton(label: job.invoice == null ? tr('बिल बनाएं', 'Make the bill') : tr('बिल बदलें', 'Change the bill'), icon: Icons.receipt_long_rounded, outlined: job.invoice != null, action: bill),
         'completed' => ActionButton(label: tr('पैसे लें', 'Collect the payment'), icon: Icons.currency_rupee_rounded, action: () async => push<void>(context, CollectScreen(job)).then((_) => reload())),
         'cancelled' when fee != null && fee['mechanic_confirmed_at'] == null => ActionButton(label: tr('${money(fee['amount_paise'] as num)} आने का खर्च मिला', 'Visit fee ${money(fee['amount_paise'] as num)} received'), icon: Icons.currency_rupee_rounded, action: () async => push<void>(context, CollectScreen(job)).then((_) => reload())),
         'paid' || 'closed' when !job.ratedBy(session.me!['id'] as String) => ActionButton(label: tr('ग्राहक को रेटिंग दें', 'Rate the customer'), icon: Icons.star_rounded, action: () async {
@@ -153,6 +159,7 @@ class _JobView {
       },
       children: [
         _headline(context),
+        if (job.data['free_repair'] == true && !job.finished) ...[const SizedBox(height: 14), _warranty()],
         if (status == 'repairing' && !(hasAfter && !proofMissing)) ...[
           const SizedBox(height: 14),
           Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -184,8 +191,11 @@ class _JobView {
             })),
           ]))),
         ],
-        if (e != null) ...[
-          Heading(job.data['invoice'] != null ? tr('बिल', 'Bill') : tr('खर्च का अनुमान', 'Estimate'), trailing: const {'estimate_sent', 'estimate_approved', 'repairing'}.contains(status) ? TextButton.icon(onPressed: estimate, icon: const Icon(Icons.edit_rounded, size: 20), label: Text(tr('बदलें', 'Change'))) : null),
+        if (job.invoice case final Json invoice) ...[
+          Heading(tr('बिल', 'Bill'), trailing: status == 'completed' && job.payment('job') == null ? TextButton.icon(onPressed: bill, icon: const Icon(Icons.edit_rounded, size: 20), label: Text(tr('बदलें', 'Change'))) : null),
+          BillCard(invoice),
+        ] else if (e != null) ...[
+          Heading(tr('खर्च का अनुमान', 'Estimate'), trailing: const {'estimate_sent', 'estimate_approved', 'repairing'}.contains(status) ? TextButton.icon(onPressed: estimate, icon: const Icon(Icons.edit_rounded, size: 20), label: Text(tr('बदलें', 'Change'))) : null),
           EstimateCard(e),
         ],
         Heading(tr('ट्रक', 'Truck')),
@@ -303,7 +313,7 @@ class CollectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fee = job.status == 'cancelled' ? job.payment('visit_fee') : null;
-    final amount = (fee?['amount_paise'] ?? job.estimate!['total_paise']) as int;
+    final amount = fee?['amount_paise'] as int? ?? job.amount;
     final payment = fee ?? job.payment('job');
     final hasUpi = job.mechanic?['upi_id'] != null;
     Future<void> received(String method) async {

@@ -5,9 +5,11 @@ import 'package:md_core/md_core.dart';
 import 'package:share_plus/share_plus.dart';
 
 
+import 'bills.dart';
 import 'cost_pdf.dart';
 import 'job_screen.dart';
 import 'sos_flow.dart';
+import 'truck_file.dart';
 import 'vehicle_form.dart';
 
 class OwnerHome extends StatelessWidget {
@@ -34,17 +36,13 @@ class OwnerHome extends StatelessWidget {
               if (session.helpline.isNotEmpty) IconButton(tooltip: tr('हेल्पलाइन', 'Helpline'), onPressed: () => dial(session.helpline), icon: const Icon(Icons.support_agent_rounded, color: MdColors.green, size: 28)),
             ]),
             const SizedBox(height: 18),
+            const Announcements(),
             Row(children: [
               stat('${summary['open_jobs']}/${summary['vehicles']}', tr('ट्रक रुके हैं', 'trucks stopped'), tab: 2), const SizedBox(width: 10),
               stat('${summary['to_approve']}', tr('मंज़ूरी बाकी', 'to approve'), tab: 2, alert: summary['to_approve'] != 0),
             ]),
             const SizedBox(height: 10),
             Row(children: [stat(money(summary['month_spend_paise'] as num), tr('इस महीने का खर्च', 'spent this month'), tab: 3)]),
-            Heading(tr('अभी चल रहे काम', 'Happening now')),
-            if (open.isEmpty) Panel(child: Row(children: [const Icon(Icons.check_circle_rounded, color: MdColors.green, size: 30), const SizedBox(width: 12), Expanded(child: Text(tr('सभी ट्रक चल रहे हैं', 'All trucks are running'), style: textOf(context).titleMedium))])),
-            for (final job in open) ...[
-              JobTile(job, showDriver: true, onTap: () => push<void>(context, JobScreen(job['id'] as String)).then((_) => reload())),
-            ],
             const SizedBox(height: 14),
             ActionButton(label: tr('ट्रक के लिए मैकेनिक बुलाएं', 'Get a mechanic for a truck'), color: MdColors.red, icon: Icons.sos_rounded, action: () async {
               final vehicles = (await session.api.get('/vehicles') as List).cast<Json>().where((v) => v['open_job_id'] == null).toList();
@@ -59,6 +57,12 @@ class OwnerHome extends StatelessWidget {
               if (id != null && context.mounted) await push<void>(context, JobScreen(id));
               await reload();
             }),
+            const ReceivedBills(all: false),
+            Heading(tr('अभी चल रहे काम', 'Happening now')),
+            if (open.isEmpty) Panel(child: Row(children: [const Icon(Icons.check_circle_rounded, color: MdColors.green, size: 30), const SizedBox(width: 12), Expanded(child: Text(tr('सभी ट्रक चल रहे हैं', 'All trucks are running'), style: textOf(context).titleMedium))])),
+            for (final job in open) ...[
+              JobTile(job, showDriver: true, onTap: () => push<void>(context, JobScreen(job['id'] as String)).then((_) => reload())),
+            ],
             const SizedBox(height: 8),
             Text(tr('नक्शे पर पिन को ट्रक की जगह रखें, अपनी जगह नहीं।', 'Put the pin where the truck is, not where you are.'), textAlign: TextAlign.center, style: textOf(context).bodySmall),
           ]))));
@@ -78,7 +82,7 @@ class TrucksScreen extends StatelessWidget {
             Heading(tr('ट्रक', 'Trucks'), trailing: TextButton.icon(onPressed: () => push<bool>(context, const VehicleForm(asOwner: true)).then((_) => reload()), icon: const Icon(Icons.add_rounded), label: Text(tr('जोड़ें', 'Add')))),
             if (vehicles.isEmpty) Empty(icon: Icons.local_shipping_rounded, title: tr('पहला ट्रक जोड़ें', 'Add your first truck'), text: tr('ट्रक जोड़ने पर SOS की खबर तुरंत आपको मिलेगी।', 'You will be told at once when its driver asks for help.')),
             for (final v in vehicles) Padding(padding: const EdgeInsets.only(bottom: 10), child: Panel(
-              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12), onTap: () => push<void>(context, TruckFile(v['id'] as String)).then((_) => reload()),
               child: Row(children: [
                 CircleAvatar(radius: 24, backgroundColor: v['open_job_id'] == null ? MdColors.greenSoft : MdColors.redSoft, child: Icon(Icons.local_shipping_rounded, color: v['open_job_id'] == null ? MdColors.green : MdColors.red)),
                 const SizedBox(width: 12),
@@ -86,6 +90,7 @@ class TrucksScreen extends StatelessWidget {
                   Text(plate(v['registration'] as String), style: textOf(context).titleMedium),
                   Text([v['make'], v['model']].whereType<String>().join(' '), style: textOf(context).bodySmall),
                   Text(v['driver_name'] as String? ?? tr('ड्राइवर नहीं जुड़ा', 'No driver'), style: textOf(context).bodyMedium?.copyWith(color: v['driver_name'] == null ? MdColors.amberText : null)),
+                  if (v['papers_due'] != 0) Padding(padding: const EdgeInsets.only(top: 6), child: Tag.warn(tr('${v['papers_due']} कागज़ पर ध्यान दें', '${v['papers_due']} ${v['papers_due'] == 1 ? 'paper needs' : 'papers need'} attention'), icon: Icons.schedule_rounded)),
                 ])),
                 PopupMenuButton<String>(
                   tooltip: tr('विकल्प', 'Options'),

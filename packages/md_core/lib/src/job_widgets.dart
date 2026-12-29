@@ -24,10 +24,12 @@ class StatusTag extends StatelessWidget {
 
 /// One line in a list of jobs.
 class JobTile extends StatelessWidget {
-  const JobTile(this.job, {super.key, required this.onTap, this.showDriver = false});
+  const JobTile(this.job, {super.key, required this.onTap, this.showDriver = false, this.title});
   final Json job;
   final VoidCallback onTap;
   final bool showDriver;
+  /// Shown instead of the truck number, on a page that is about one truck.
+  final String? title;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -36,10 +38,10 @@ class JobTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text(plate(job['registration'] as String?), style: textOf(context).titleMedium)),
+              Expanded(child: Text(title ?? plate(job['registration'] as String?), style: textOf(context).titleMedium)),
               if (job['total_paise'] != null) Text(money(job['total_paise'] as num), style: textOf(context).titleMedium),
             ]),
-            Text([faultName(job['fault'] as String), if (showDriver && job['driver_name'] != null) job['driver_name'], dateTime(parseTime(job['created_at'])!)].join(' · '), style: textOf(context).bodySmall),
+            Text([if (title == null) faultName(job['fault'] as String), if (title != null && job['mechanic_name'] != null) job['mechanic_name'], if (showDriver && job['driver_name'] != null) job['driver_name'], dateTime(parseTime(job['created_at'])!)].join(' · '), style: textOf(context).bodySmall),
             const SizedBox(height: 7),
             StatusTag(job['status'] as String),
           ])),
@@ -229,6 +231,9 @@ class Timeline extends StatelessWidget {
         'estimate_rejected' => tr('अनुमान नामंज़ूर', 'Estimate rejected'),
         'repairing' => tr('मरम्मत शुरू', 'Repair started'),
         'work_done' => tr('मरम्मत पूरी', 'Repair finished'),
+        'bill_created' => tr('बिल बना', 'Bill made'),
+        'bill_changed' => tr('बिल बदला', 'Bill changed'),
+        'bill_sent' => tr('बिल मालिक को भेजा', 'Bill sent to the owner'),
         'completed' => tr('काम की पुष्टि', 'Work confirmed'),
         'payment_sent' => tr('भुगतान किया', 'Payment sent'),
         'payment_received' => tr('भुगतान मिला', 'Payment received'),

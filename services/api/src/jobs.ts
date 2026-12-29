@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { signLink, type User } from './auth.ts';
+import { billOfJob, saveJobBill } from './bills.ts';
 import { many, one, type Db, type Row } from './db.ts';
 import { customers, restart } from './dispatch.ts';
 import { conflict, forbidden, invalid, notFound } from './errors.ts';
@@ -66,6 +67,10 @@ export async function createJob(db: Db, user: User, input: NewJob): Promise<Row>
 
   if (input.reworkOf && !await one(db, 'select 1 from jobs where id = $1 and vehicle_id = $2', [input.reworkOf, vehicle.id])) throw notFound();
 
+  const warranty = Boolean(input.reworkOf) && Boolean(await one(db,
+    `select 1 from jobs j join invoices i on i.job_id = j.id where j.id = $1 and j.fault = $2 and j.status in ('paid', 'closed')
+       and now() < j.completed_at + make_interval(days => i.warranty_days)`, [input.reworkOf, input.fault]));
+
   const price = await quote(db, input.fault, vehicle.class);
   const driverId = vehicle.driver_id ?? (user.staffRole || vehicle.owner_id === user.id ? null : user.id);
   const cancels = await one(db,
@@ -80,15 +85,15 @@ export async function createJob(db: Db, user: User, input: NewJob): Promise<Row>
   const job = await one(db,
     `insert into jobs (client_key, driver_id, vehicle_id, fleet_id, created_by, caller_phone, fault, note, location, accuracy_m,
        landmark, segment_id, injury, safe_spot, loaded, hazardous, range_min_paise, range_max_paise, night, eway_expires_at,
-       arrival_code, share_token, risk_flags, rework_of)
+       arrival_code, share_token, risk_flags, rework_of, warranty)
      values ($1, $2, $3, $4, $5, $6, $7, $8, st_point($10, $9, 4326)::geography, $11, $12,
        (select id from corridor_segments where st_dwithin(path, st_point($10, $9, 4326)::geography, 3000)
         order by st_distance(path, st_point($10, $9, 4326)::geography) limit 1),
-       $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24) returning *`,
+       $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25) returning *`,
     [input.clientKey, driverId, vehicle.id, vehicle.fleet_id, user.id, input.callerPhone ?? null, input.fault, input.note ?? null,
       input.lat, input.lng, input.accuracyM ?? null, input.landmark ?? null, input.injury, input.safeSpot ?? null,
       input.loaded ?? null, input.hazardous, price.min, price.max, price.night, input.ewayExpiresAt ?? null,
-      String(randomInt(1000, 10_000)), randomBytes(12).toString('base64url'), flags, input.reworkOf ?? null])
+      String(randomInt(1000, 10_000)), randomBytes(12).toString('base64url'), flags, input.reworkOf ?? null, warranty])
     .catch((error) => {
       if (error.constraint === 'one_open_job_per_vehicle') throw conflict('vehicle_has_open_job');
       throw error;
@@ -103,7 +108,7 @@ export async function createJob(db: Db, user: User, input: NewJob): Promise<Row>
 
 /** Everything a client needs to draw the job, limited to what this viewer may see. */
 export async function jobView(db: Db, job: Row, viewer: Viewer) {
-  const [vehicle, driver, mechanic, estimates, media, events, payments, ratings, dispute, invoice, position, s, rate] = await Promise.all([
+  const [vehicle, driver, mechanic, estimates, media, events, payments, ratings, dispute, invoice, position, s, rate, share, free] = await Promise.all([
     one(db, 'select id, registration, make, model, class, bs_stage from vehicles where id = $1', [job.vehicle_id]),
     one(db, 'select id, name, phone from users where id = $1', [job.driver_id ?? job.created_by]),
     job.mechanic_id && one(db,
@@ -119,11 +124,14 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     many(db, 'select * from payments where job_id = $1 order by created_at', [job.id]),
     many(db, 'select from_user, score, comment, details from ratings where job_id = $1', [job.id]),
     one(db, 'select * from disputes where job_id = $1 order by created_at desc limit 1', [job.id]),
-    one(db, 'select id, number, issued_at from invoices where job_id = $1', [job.id]),
+    billOfJob(db, job.id),
     one(db, `select st_y(location::geometry) as lat, st_x(location::geometry) as lng, created_at as at
       from location_pings where job_id = $1 order by created_at desc limit 1`, [job.id]),
     settings(db),
     viewer === 'mechanic' && one(db, 'select r.labour_min_paise, r.labour_max_paise from rate_cards r join vehicles v on v.class = r.class where v.id = $1 and r.fault = $2', [job.vehicle_id, job.fault]),
+    viewer === 'driver' && one(db, `select s.purpose, s.to_phone, s.created_at, s.seen_at, s.settled_at from bill_shares s join invoices i on i.id = s.invoice_id
+      where i.job_id = $1 order by s.created_at desc limit 1`, [job.id]),
+    freeRepair(db, job),
   ]);
   // Phone numbers are for reaching each other during the job, not a contact list to keep.
   if (viewer !== 'staff' && FINISHED.includes(job.status)) {
@@ -139,9 +147,11 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     wave_count: s.wave_radii_km.length,
     ...(customer && { arrival_code, share_token }),
     ...(viewer === 'staff' && { risk_flags, caller_phone }),
-    cancel_fee_paise: cancelFee(job, s),
-    visit_fee_paise: visitFee(s, job.distance_m ?? 0),
-    night_fee_paise: job.night ? s.night_fee_paise : 0,
+    cancel_fee_paise: free ? 0 : cancelFee(job, s),
+    free_repair: free,
+    visit_fee_paise: free ? 0 : visitFee(s, job.distance_m ?? 0),
+    night_fee_paise: job.night && !free ? s.night_fee_paise : 0,
+    bill_share: share || null,
     ...rate,
     vehicle, driver, mechanic: mechanic || null,
     estimate: estimates[0] ?? null,
@@ -151,6 +161,12 @@ export async function jobView(db: Db, job: Row, viewer: Viewer) {
     mechanic_position: position ?? null,
     events,
   };
+}
+
+/** Under warranty, and the mechanic who did the first repair has come back. Another mechanic charges as usual. */
+async function freeRepair(db: Db, job: Row): Promise<boolean> {
+  return job.warranty && job.mechanic_id !== null
+    && Boolean(await one(db, 'select 1 from jobs where id = $1 and mechanic_id = $2', [job.rework_of, job.mechanic_id]));
 }
 
 const TRAVELLED = ['en_route', 'arrived', 'estimate_sent'];
@@ -165,7 +181,7 @@ export async function cancel(db: Db, job: Row, viewer: Viewer, user: User, reaso
     for (const person of await customers(db, job)) await notify(db, person, 'finding_again', { jobId: job.id }, { channels: ['push', 'sms'] });
     return;
   }
-  const fee = cancelFee(job, await settings(db));
+  const fee = await freeRepair(db, job) ? 0 : cancelFee(job, await settings(db));
   await move(db, job, ['matching', 'no_supply', 'accepted', 'en_route', 'arrived', 'estimate_sent'], 'cancelled',
     ', wave_ends_at = null, closed_at = now()');
   await db.query('update jobs set cancel_reason = $2, cancelled_by = $3 where id = $1', [job.id, reason, user.id]);
@@ -204,8 +220,10 @@ export async function sendEstimate(db: Db, job: Row, viewer: Viewer, user: User,
   if (!['arrived', 'estimate_sent', 'estimate_approved', 'repairing'].includes(job.status)) throw conflict('wrong_status');
   await checkFiles(db, job.id, user.id, input.parts.flatMap((p) => [p.photoId, p.billId]));
   const s = await settings(db);
-  const visit = visitFee(s, job.distance_m ?? 0);
-  const night = job.night ? s.night_fee_paise : 0;
+  const free = await freeRepair(db, job);
+  if (free && input.labourPaise > 0) throw invalid('warranty_labour');
+  const visit = free ? 0 : visitFee(s, job.distance_m ?? 0);
+  const night = job.night && !free ? s.night_fee_paise : 0;
   const parts = input.parts.reduce((sum, p) => sum + p.quantity * p.unitPaise, 0);
   const total = input.labourPaise + visit + night + parts;
 
@@ -279,13 +297,11 @@ export async function attachPartProof(db: Db, job: Row, viewer: Viewer, user: Us
 
 export async function confirmWork(db: Db, job: Row, viewer: Viewer, user: User) {
   only(viewer, 'driver', 'owner');
-  await move(db, job, ['work_done'], 'completed', ', completed_at = now()');
-  const estimate = await one(db, `select * from estimates where job_id = $1 and status = 'approved'`, [job.id]);
-  // The sequence number is unique but not gap-free; the accountant should confirm this suits the GST series.
-  await db.query(
-    `insert into invoices (number, job_id, estimate_id, total_paise)
-     values ('MD-' || to_char(now() at time zone 'Asia/Kolkata', 'YYYY') || '-' || lpad(nextval('invoice_seq')::text, 6, '0'), $1, $2, $3)`,
-    [job.id, estimate!.id, estimate!.total_paise]);
+  // The mechanic normally makes the bill first. If not, it is made from the approved estimate.
+  const bill = await one(db, 'select total_paise from invoices where job_id = $1', [job.id])
+    ?? await saveJobBill(db, job, { discountPaise: 0, warrantyDays: 0, gstBps: 0 });
+  // A free warranty repair has nothing to pay.
+  await move(db, job, ['work_done'], bill.total_paise > 0 ? 'completed' : 'paid', ', completed_at = now()');
   await db.query('update mechanic_profiles set jobs_completed = jobs_completed + 1 where user_id = $1', [job.mechanic_id]);
   await addEvent(db, job.id, 'completed', user.id);
 }
@@ -317,7 +333,9 @@ export async function recordPayment(db: Db, job: Row, viewer: Viewer, user: User
   const s = await settings(db);
   const estimate = await one(db, `select labour_paise + visit_paise + night_paise as service from estimates where job_id = $1 and status = 'approved'`, [job.id]);
   // Commission is on service charges only: parts are passed on at the billed price.
-  const commission = Math.round(estimate!.service * s.commission_bps / 10_000);
+  // A discount comes off the service charges first.
+  const discount = (await one(db, 'select discount_paise from invoices where job_id = $1', [job.id]))!.discount_paise;
+  const commission = Math.round(Math.max(0, estimate!.service - discount) * s.commission_bps / 10_000);
   if (commission > 0) {
     await db.query(`insert into commission_ledger (mechanic_id, job_id, kind, amount_paise) values ($1, $2, 'commission', $3)`,
       [job.mechanic_id, job.id, commission]);

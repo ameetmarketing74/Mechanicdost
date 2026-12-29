@@ -5,6 +5,11 @@ import { many, one, pool, type Db } from './db.ts';
 type Text = { hi: string; en: string };
 type Data = Record<string, string | number>;
 
+const PAPERS: Record<string, Text> = {
+  rc: { hi: 'आरसी', en: 'Registration (RC)' }, insurance: { hi: 'बीमा', en: 'Insurance' }, fitness: { hi: 'फिटनेस', en: 'Fitness certificate' },
+  pollution: { hi: 'प्रदूषण (PUC)', en: 'Pollution certificate (PUC)' }, permit: { hi: 'परमिट', en: 'Permit' }, road_tax: { hi: 'रोड टैक्स', en: 'Road tax' },
+};
+
 /** SMS wording must match the templates registered on the DLT portal. */
 const templates: Record<string, (d: Data) => { title: Text; body: Text }> = {
   job_alert: (d) => ({
@@ -50,6 +55,28 @@ const templates: Record<string, (d: Data) => { title: Text; body: Text }> = {
   payment_recorded: (d) => ({
     title: { hi: 'भुगतान दर्ज', en: 'Payment recorded' },
     body: { hi: `₹${d.total} का भुगतान दर्ज हुआ।`, en: `A payment of ₹${d.total} was recorded.` },
+  }),
+  bill_ready: (d) => ({
+    title: { hi: 'बिल तैयार है', en: 'Your bill is ready' },
+    body: { hi: `बिल ${d.number}: ₹${d.total}। ${d.link}`, en: `Bill ${d.number}: ₹${d.total}. ${d.link}` },
+  }),
+  bill_sent: (d) => ({
+    title: d.purpose === 'pay' ? { hi: 'बिल का भुगतान करें', en: 'A bill to pay' } : d.purpose === 'refund' ? { hi: 'ड्राइवर को पैसे लौटाएं', en: 'Pay your driver back' } : { hi: 'मरम्मत का बिल', en: 'Repair bill' },
+    body: { hi: `${d.name} ने ${d.registration} का ₹${d.total} का बिल भेजा है: ${d.link}`, en: `${d.name} sent a bill of ₹${d.total} for ${d.registration}: ${d.link}` },
+  }),
+  bill_settled: (d) => ({
+    title: d.purpose === 'refund' ? { hi: 'मालिक ने पैसे लौटा दिए', en: 'The owner has paid you back' } : { hi: 'मालिक ने भुगतान कर दिया', en: 'The owner has paid' },
+    body: { hi: 'पैसे मिले या नहीं, जांच लें।', en: 'Please check that the money has arrived.' },
+  }),
+  paper_expiring: (d) => ({
+    title: { hi: 'ट्रक का कागज़ खत्म हो रहा है', en: 'A truck paper is expiring' },
+    body: Number(d.days) > 0
+      ? { hi: `${d.registration}: ${PAPERS[d.kind]?.hi} ${d.days} दिन में खत्म होगा।`, en: `${d.registration}: ${PAPERS[d.kind]?.en} expires in ${d.days} days.` }
+      : { hi: `${d.registration}: ${PAPERS[d.kind]?.hi} आज खत्म हो रहा है।`, en: `${d.registration}: ${PAPERS[d.kind]?.en} expires today.` },
+  }),
+  service_due: (d) => ({
+    title: { hi: 'ट्रक की सर्विस का समय', en: 'Truck service is due' },
+    body: { hi: `${d.registration} की सर्विस का समय आ गया है। ऐप में देखें।`, en: `${d.registration} is due for service. See the app.` },
   }),
   job_cancelled: (d) => ({
     title: { hi: 'काम रद्द', en: 'Job cancelled' },

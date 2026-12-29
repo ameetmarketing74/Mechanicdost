@@ -38,6 +38,9 @@ class Job {
   Json get vehicle => data['vehicle'] as Json;
   Json? get mechanic => data['mechanic'] as Json?;
   Json? get driver => data['driver'] as Json?;
+  Json? get invoice => data['invoice'] as Json?;
+  /// What the customer pays: the bill once there is one, the estimate until then.
+  int get amount => (invoice ?? estimate)!['total_paise'] as int;
   Json? get estimate => data['estimate'] as Json?;
   Json? get position => data['mechanic_position'] as Json?;
   bool get canApprove => data['can_approve'] as bool;

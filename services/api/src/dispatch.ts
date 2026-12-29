@@ -11,7 +11,7 @@ const VOICE_DELAY_SECONDS = 15;
 const MAX_MISSED_ALERTS = 5;
 
 /** Mechanics who could take this job now, nearest first. `ignoreRadius` is for the ops desk's own search. */
-export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadius = false): Promise<Row[]> {
+export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadius = false, sameAsJob: string | null = null): Promise<Row[]> {
   return many(db,
     `select m.user_id as id, u.name, u.phone, m.garage_name, m.rating_avg, m.jobs_completed, m.online, m.night_available,
        st_y(at::geometry) as lat, st_x(at::geometry) as lng, st_distance(at, j.location) as straight_m,
@@ -23,7 +23,7 @@ export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadiu
      join users u on u.id = m.user_id and u.blocked_at is null and u.deleted_at is null
      cross join lateral (select case when m.last_seen_at > now() - interval '2 hours'
        then coalesce(m.last_location, m.base) else m.base end as at) p
-     where j.id = $1 and m.suspended_at is null and m.id_check = 'approved'
+     where j.id = $1 and ($5::uuid is null or m.user_id = (select mechanic_id from jobs where id = $5)) and m.suspended_at is null and m.id_check = 'approved'
        and (j.fault = 'other' or j.fault = any(m.skills))
        and st_dwithin(at, j.location, $2)
        and ($3 or (
@@ -37,7 +37,7 @@ export async function candidates(db: Db, job: Row, radiusKm: number, ignoreRadiu
          and not exists (select 1 from dispatch_attempts a where a.job_id = j.id and a.mechanic_id = m.user_id)))
        and not exists (select 1 from jobs o where o.mechanic_id = m.user_id
          and o.status in ('accepted', 'en_route', 'arrived', 'estimate_sent', 'estimate_approved', 'repairing', 'work_done'))
-     order by straight_m limit $4`, [job.id, radiusKm * 1000, ignoreRadius, ignoreRadius ? 25 : SHORTLIST]);
+     order by straight_m limit $4`, [job.id, radiusKm * 1000, ignoreRadius, ignoreRadius ? 25 : SHORTLIST, sameAsJob]);
 }
 
 export async function rank(job: Row, list: Row[]): Promise<Row[]> {
@@ -59,6 +59,11 @@ export async function nextWave(jobId: string): Promise<void> {
     if (!job || job.status !== 'matching') return;
     const s = await settings(db);
     const radius = s.wave_radii_km[job.wave];
+    // Under warranty the first call goes only to the mechanic who did the repair, from as far as we ever search.
+    if (job.warranty && job.wave === 0) {
+      const first = (await candidates(db, job, s.wave_radii_km.at(-1), false, job.rework_of));
+      if (first.length > 0) return { job, radius, list: first };
+    }
     return { job, radius, list: radius ? await candidates(db, job, radius) : [] };
   });
   if (!preview) return;

@@ -97,6 +97,7 @@ Play Console needs:
 ## 8. In the CRM, before the first real job
 
 - Settings: helpline number, commission, visit fee, night hours.
+- Bills: ask an accountant to check the GST lines and the bill numbers before the first real bill.
 - Rate card: the starting prices are placeholders. Replace them with real quotes from the first highway. The website shows them too.
 - Coverage: the first three stretches cover Delhi to Jaipur.
 - Mechanics: approve ID documents and skills. A mechanic cannot go online before that.

@@ -7,6 +7,7 @@ import { conflict, invalid, notFound } from '../errors.ts';
 import { loadJob } from '../jobs.ts';
 import { quote } from '../pricing.ts';
 import * as s from '../schemas.ts';
+import { mayUseTruck } from './trucks.ts';
 import { setPassword, signInStaff } from '../staff.ts';
 
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'audio/mp4', 'audio/aac', 'audio/mpeg', 'audio/ogg', 'application/pdf'];
@@ -90,6 +91,7 @@ export async function accountRoutes(app: FastifyInstance) {
     const user = await currentUser(request, 'driver');
     return many(pool,
       `select v.*, d.name as driver_name, d.phone as driver_phone,
+         (select count(*) from vehicle_papers p where p.vehicle_id = v.id and p.expires_on < (now() at time zone 'Asia/Kolkata')::date + 30) as papers_due,
          (select j.id from jobs j where j.vehicle_id = v.id and j.status not in ('paid', 'closed', 'cancelled', 'tow_required')
           limit 1) as open_job_id
        from vehicles v left join fleets f on f.id = v.fleet_id left join users d on d.id = v.driver_id
@@ -131,7 +133,7 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.post('/media', async (request) => {
     const user = await currentUser(request);
-    const query = z.object({ kind: z.enum([...JOB_MEDIA, 'kyc', 'profile']), jobId: s.id.optional() }).parse(request.query);
+    const query = z.object({ kind: z.enum([...JOB_MEDIA, 'kyc', 'profile', 'vehicle_paper']), jobId: s.id.optional() }).parse(request.query);
     if (!Buffer.isBuffer(request.body) || request.body.length === 0) throw invalid('empty_file');
     const needsJob = (JOB_MEDIA as readonly string[]).includes(query.kind);
     if (needsJob !== Boolean(query.jobId)) throw invalid('job_required');
@@ -153,6 +155,9 @@ export async function accountRoutes(app: FastifyInstance) {
     else if (media.kind === 'kyc') {
       const verifier = user.staffRole === 'admin' || user.staffRole === 'verifier';
       if (media.owner_id !== user.id && !verifier) throw notFound();
+    } else if (media.kind === 'vehicle_paper') {
+      const truck = await one(pool, 'select vehicle_id from vehicle_papers where media_id = $1', [id]);
+      if (media.owner_id !== user.id && !(truck && await mayUseTruck(truck.vehicle_id, user.id))) throw notFound();
     } // Profile photos are visible to any signed-in user: the driver must recognise the mechanic.
     reply.header('content-type', media.content_type).header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff');
     return connectors.storage.get(media.storage_key);

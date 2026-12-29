@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
+import 'bill_form.dart';
 import 'documents.dart';
 import 'setup.dart';
 
@@ -39,6 +40,7 @@ class ProfileScreen extends StatelessWidget {
         item(Icons.handyman_rounded, tr('हुनर, ट्रक और औज़ार', 'Skills, trucks and tools'), (p['skills'] as List).cast<String>().map(faultName).join(', '), EditPage(title: tr('आप क्या ठीक करते हैं?', 'What do you repair?'), form: WorkForm(profile: p, onSaved: saved))), const Divider(),
         item(Icons.schedule_rounded, tr('काम का समय और छुट्टी', 'Work hours and holiday'), [shift, if (p['night_available'] == true) tr('रात में भी', 'Nights too')].join(' · '), HoursScreen(profile: p)), const Divider(),
         item(Icons.currency_rupee_rounded, tr('UPI आईडी', 'UPI ID'), p['upi_id'] as String? ?? tr('जोड़ें, ताकि ग्राहक सीधे भेजे', 'Add it so customers can pay you directly'), UpiScreen(upi: p['upi_id'] as String?)), const Divider(),
+        item(Icons.receipt_long_rounded, tr('बिल की जानकारी', 'Bill details'), p['gstin'] != null ? 'GSTIN ${p['gstin']}' : p['address'] as String? ?? tr('दुकान का पता और GST नंबर', 'Shop address and GST number'), BillDetailsScreen(profile: p)), const Divider(),
         item(Icons.star_rounded, tr('मेरी रेटिंग', 'My ratings'), (p['rating_count'] as int) > 0 ? '${(p['rating_avg'] as num).toStringAsFixed(1)} (${p['rating_count']})' : null, const RatingsScreen()),
       ])),
       const SizedBox(height: 14),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
+import 'bills.dart';
 import 'shell.dart';
 import 'vehicle_form.dart';
 
@@ -26,6 +27,8 @@ class ProfileScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.favorite_rounded), title: Text(tr('पसंदीदा मैकेनिक', 'Preferred mechanics')), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => push<void>(context, const PreferredScreen())),
         ] else
           ListTile(leading: const Icon(Icons.local_shipping_rounded), title: Text(tr('ट्रक जोड़ें', 'Add a truck')), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => push<bool>(context, const VehicleForm())),
+        const Divider(),
+        ListTile(leading: const Icon(Icons.receipt_long_rounded), title: Text(tr('मिले हुए बिल', 'Bills sent to me')), trailing: const Icon(Icons.chevron_right_rounded), onTap: () => push<void>(context, const ReceivedBillsScreen())),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.swap_horiz_rounded),

@@ -74,14 +74,18 @@ const scenes = {
     await m.scroll(330); await m.photo('Finished', picture('tyre_after')); await m.photo('Part', picture('part')); await m.photo('Bill', picture('part_bill'));
     await m.snap('photos-and-bill'); await d.settle(1000); await d.snap('repair-in-progress');
     await m.tap('The repair is done'); await m.settle(1500); await m.scroll(-900); await m.snap('customer-checking');
+    await m.tap('Make the bill'); await m.settle(600); await m.tap('Discount'); await m.type('50'); await m.tap(hi ? /^30 दिन$/ : '30 days'); await m.scroll(300); await m.tap('18%'); await m.snap('make-the-bill');
+    await m.tap('Send the bill'); await m.settle(1500); await m.snap('bill-sent');
     await d.find('Yes, the truck is fixed', { timeout: 30000 }); await d.snap('check-the-work'); await d.tap('Yes, the truck is fixed'); await d.settle(1500);
+    await d.settle(1500); await d.scroll(500); await d.snap('bill-to-pay'); await d.tap('Open the bill'); await d.settle(1000); await d.snap('full-bill'); await d.back();
+    await d.tap('Send the bill to the owner'); await d.settle(900); await d.snap('send-bill-to-owner'); await d.tap('Send to the owner'); await d.settle(1500); await d.snap('sent-to-owner'); await d.scroll(-1500);
     await d.tap('Pay now'); await d.settle(800); await d.snap('pay');
     await m.find('Collect the payment', { timeout: 30000 }); await m.settle(1500); await m.tap('Collect the payment'); await m.settle(800); await m.snap('collect');
     await d.tap('I have paid by UPI'); await d.settle(1500); await d.snap('paid');
     await m.tap('Got UPI'); await m.snap('money-received'); await m.tap('Yes, received'); await m.settle(1800); await m.snap('job-complete');
     await d.find('Rate the mechanic', { timeout: 30000 }); await d.tap('Rate the mechanic'); await d.tap('5/5');
     await d.settle(500); await d.snap('rate'); await d.tap('Submit'); await d.settle(1800); await d.snap('finished');
-    await d.scroll(700); await d.snap('bill'); await d.scroll(1500); await d.snap('timeline');
+    await d.scroll(700); await d.snap('warranty'); await d.scroll(2600); await d.snap('timeline');
     await m.tap('Rate the customer'); await m.tap('5/5'); await m.settle(500); await m.snap('rate'); await m.tap('Submit'); await m.settle(1500);
     await m.back(); await m.tap('Earnings'); await m.settle(1200); await m.snap('earnings-after-job');
   },
@@ -91,7 +95,7 @@ const scenes = {
     const d = await phone('driver', 'c-more');
     await d.signIn('9811000012'); await d.settle(1500);
     await d.snap('home-with-open-job'); await d.tap('No mechanic found'); await d.settle(1500); await d.snap('no-mechanic');
-    await d.back(); await d.tap('Jobs'); await d.settle(1200); await d.snap('jobs'); await d.tap('Profile'); await d.settle(900); await d.snap('profile');
+    await d.back(); await d.scroll(500); await d.snap('home-more'); await d.tap('Truck file'); await d.settle(1200); await d.snap('truck-file'); await d.back(); await d.tap('Jobs'); await d.settle(1200); await d.snap('jobs'); await d.tap('Profile'); await d.settle(900); await d.snap('profile');
   },
   async 'd-live'() {
     const d = await phone('driver', 'd-live');
@@ -102,15 +106,18 @@ const scenes = {
     const d = await phone('driver', 'e-problem');
     await d.signIn('9811000011'); await d.settle(1200); await d.tap('Waiting for approval'); await d.settle(1500); await d.snap('estimate-needs-owner');
     await d.back(); await d.tap('Jobs'); await d.settle(1200);
-    if (await d.has('Completed')) { await d.tap('Completed'); await d.settle(1500); await d.snap('past-job'); await d.scroll(2600); await d.tap('Report a problem'); await d.settle(700); await d.tap('The bill is wrong'); await d.snap('report-a-problem'); }
+    if (await d.has('Completed')) { await d.tap('Completed'); await d.settle(1500); await d.snap('past-job'); await d.scroll(2600); await d.scroll(2600); await d.tap('Report a problem'); await d.settle(700); await d.tap('The bill is wrong'); await d.snap('report-a-problem'); }
   },
 
   /** The truck owner. */
   async 'f-owner'() {
     const o = await phone('driver', 'f-owner');
     await o.signIn('9811000001'); await o.settle(1500); await o.snap('home');
+    await o.tap('Pay the driver back'); await o.settle(1200); await o.snap('bill-from-driver'); await o.scroll(900); await o.snap('bill-from-driver-more'); await o.back();
     await o.tap('Get a mechanic for a truck'); await o.settle(500); await o.snap('choose-truck'); await o.page.keyboard.press('Escape'); await o.settle(600);
     await o.tap('Trucks'); await o.settle(1200); await o.snap('trucks-and-drivers');
+    await o.tap('HR 55 AB 1234'); await o.settle(1500); await o.snap('truck-papers'); await o.tap('Insurance'); await o.settle(700); await o.snap('paper'); await o.back();
+    await o.tap('Service'); await o.settle(500); await o.snap('service-record'); await o.tap('Add a service'); await o.settle(700); await o.snap('add-a-service'); await o.back(); await o.tap('Repairs'); await o.settle(500); await o.snap('truck-repairs'); await o.back();
     await o.tap('Add', { near: 'Drivers' }); await o.settle(500); await o.snap('add-driver'); await o.back();
     await o.tap('Jobs'); await o.settle(1200); await o.snap('jobs'); await o.tap('Waiting for approval'); await o.settle(1500); await o.snap('approve'); await o.back();
     await o.tap('Costs'); await o.settle(1200); await o.snap('costs');
@@ -133,7 +140,9 @@ const scenes = {
   async 'c-daily'() {
     const m = await phone('mechanic', 'c-daily', { latitude: 28.1, longitude: 76.66 });
     await m.signIn('9800000010'); await m.settle(1800); await m.snap('home');
-    await m.tap('Jobs'); await m.settle(900); await m.snap('jobs'); await m.tap('Earnings'); await m.settle(1200); await m.snap('earnings');
+    await m.tap('Jobs'); await m.settle(900); await m.snap('jobs'); await m.tap('Bills'); await m.settle(1200); await m.snap('bill-book');
+    await m.tap('Make a new bill'); await m.settle(800); await m.snap('new-bill'); await m.back(); await m.tap('Balwan Tractors'); await m.settle(1000); await m.snap('own-bill'); await m.back();
+    await m.tap('Earnings'); await m.settle(1200); await m.snap('earnings'); await m.scroll(700); await m.snap('month-account');
     await m.tap('Profile'); await m.settle(900); await m.snap('profile');
     for (const [label, name] of [['ID and checks', 'documents'], ['Skills, trucks and tools', 'skills'], ['Work hours and holiday', 'hours'], ['UPI ID', 'upi'], ['My ratings', 'ratings']]) { await m.tap(label); await m.settle(1200); await m.snap(name); await m.back(); }
     await m.tap('Home'); await m.scroll(700); await m.tap(hi ? 'सही फोटो कैसे लें' : 'Taking good photos'); await m.settle(600); await m.snap('guide');

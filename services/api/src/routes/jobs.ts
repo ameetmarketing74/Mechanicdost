@@ -7,6 +7,7 @@ import { restart } from '../dispatch.ts';
 import { conflict, forbidden, invalid } from '../errors.ts';
 import { addEvent } from '../events.ts';
 import { notifyDispatchers } from '../notify.ts';
+import { makeJobBill, sendBill } from '../bills.ts';
 import * as jobs from '../jobs.ts';
 import * as s from '../schemas.ts';
 
@@ -68,6 +69,9 @@ export async function jobRoutes(app: FastifyInstance) {
     (db, c, b) => jobs.attachPartProof(db, c.job, c.viewer, c.user, b.partId, b.photoId, b.billId));
   action('repair', none, (db, c) => jobs.startRepair(db, c.job, c.viewer, c.user));
   action('finish', none, (db, c) => jobs.finishWork(db, c.job, c.viewer, c.user));
+  action('bill', s.bill, (db, c, b) => makeJobBill(db, c.job, c.viewer, c.user, b));
+  action('send-bill', z.object({ phone: s.phone.optional(), purpose: z.enum(['pay', 'refund', 'record']), note: s.text(300).optional() }),
+    (db, c, b) => sendBill(db, c.job, c.viewer, c.user, b));
   action('confirm', none, (db, c) => jobs.confirmWork(db, c.job, c.viewer, c.user));
   action('pay', z.object({ method: z.enum(['upi', 'cash']), reference: s.text(60).optional() }),
     (db, c, b) => jobs.recordPayment(db, c.job, c.viewer, c.user, b.method, b.reference));

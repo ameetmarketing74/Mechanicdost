@@ -53,3 +53,10 @@ footer .wrap { padding-block: 52px 30px; } .foot-main { display: grid; grid-temp
 }
 @media (max-width: 460px) { .steps { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* A mechanic's bill, opened from a link */
+.bill-paper { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: grid; gap: 16px; padding-bottom: 18px; } .bill-paper > :not(header) { margin-inline: 18px; }
+.link-shell .bill-paper > header { background: var(--green-dark); color: #fff; padding: 18px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; position: static; border: 0; } .bill-paper header h1 { font-size: 23px; color: #fff; } .bill-paper header p { font-size: 14px; margin: 0; } .bill-paper header > :last-child { text-align: right; white-space: nowrap; }
+.bill-to { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; } .bill-to > div { display: grid; } .stamp { border: 2px solid; border-radius: 8px; padding: 3px 12px; font-weight: 700; color: var(--muted); } .stamp.good { color: var(--green); } .stamp.bad { color: var(--red); } .stamp.warn { color: var(--ink); }
+.bill-paper .link-bill { border: 0; border-block: 1px solid var(--line); border-radius: 0; padding: 8px 0; } .bill-warranty { font-weight: 600; color: var(--green-dark); }
+@media print { .link-shell > header, .link-bottom, .no-print { display: none !important; } .link-page { background: #fff; } .bill-paper { break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

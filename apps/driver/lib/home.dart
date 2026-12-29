@@ -4,6 +4,7 @@ import 'package:md_core/md_core.dart';
 import 'job_screen.dart';
 import 'sos_flow.dart';
 import 'sos_queue.dart';
+import 'truck_file.dart';
 import 'vehicle_form.dart';
 
 /// The driver's first screen. One big button, the truck it is for, and the open job if there is one.
@@ -53,6 +54,7 @@ class _DriverHomeState extends State<DriverHome> {
                 ListenableBuilder(listenable: sosQueue, builder: (context, _) => sosQueue.pending == null ? const SizedBox.shrink()
                     : Padding(padding: const EdgeInsets.only(bottom: 16), child: _Pending(vehicles: vehicles))),
                 for (final job in open) Padding(padding: const EdgeInsets.only(bottom: 16), child: _OpenJob(job, onTap: () => openJob(job['id'] as String))),
+                const Announcements(),
                 if (vehicle != null) Panel(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   onTap: () async {
@@ -91,6 +93,21 @@ class _DriverHomeState extends State<DriverHome> {
                   const SizedBox(height: 10),
                   const SafetyTips(),
                 ],
+                if (vehicle != null) ...[
+                  const SizedBox(height: 20),
+                  Panel(padding: const EdgeInsets.all(14), color: vehicle['papers_due'] != 0 ? MdColors.marigoldSoft : MdColors.surface, border: vehicle['papers_due'] == 0,
+                    onTap: () => push<void>(context, TruckFile(vehicle['id'] as String)).then((_) => reload()),
+                    child: Row(children: [
+                      const CircleAvatar(radius: 24, backgroundColor: MdColors.greenSoft, child: Icon(Icons.folder_copy_rounded, color: MdColors.green)), const SizedBox(width: 14),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tr('ट्रक की फाइल', 'Truck file'), style: textOf(context).titleMedium),
+                        Text(vehicle['papers_due'] == 0 ? tr('कागज़, सर्विस और मरम्मत', 'Papers, service and repairs') : tr('${vehicle['papers_due']} कागज़ पर ध्यान दें', '${vehicle['papers_due']} ${vehicle['papers_due'] == 1 ? 'paper needs' : 'papers need'} attention'), style: textOf(context).bodySmall?.copyWith(color: MdColors.ink)),
+                      ])),
+                      const Icon(Icons.chevron_right_rounded),
+                    ])),
+                ],
+                Heading(tr('आस-पास ढूंढें', 'Find nearby')),
+                const NearbyHelp(),
                 const SizedBox(height: 20),
                 Row(children: [
                   Expanded(child: _Quick(Icons.emergency_rounded, tr('पुलिस, एम्बुलेंस', 'Police, ambulance'), '112', MdColors.red)),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:md_core/md_core.dart';
 
 import 'alert.dart';
+import 'bill_book.dart';
 import 'earnings.dart';
 import 'home.dart';
 import 'job_screen.dart';
@@ -87,8 +88,9 @@ class _ShellState extends State<Shell> {
           : Empty(icon: Icons.wifi_off_rounded, title: tr('लोड नहीं हुआ', 'Could not load'), text: errorText(_error!), action: SizedBox(width: 200, child: ActionButton(label: tr('फिर कोशिश करें', 'Try again'), action: _refresh)))));
     }
     final tabs = <(IconData, IconData, String, Widget)>[
-      (Icons.home_outlined, Icons.home_rounded, tr('होम', 'Home'), HomeScreen(profile: profile, jobs: _jobs, refresh: _refresh, openEarnings: () => setState(() => _index = 2))),
+      (Icons.home_outlined, Icons.home_rounded, tr('होम', 'Home'), HomeScreen(profile: profile, jobs: _jobs, refresh: _refresh, openEarnings: () => setState(() => _index = 3), openBills: () => setState(() => _index = 2))),
       (Icons.handyman_outlined, Icons.handyman_rounded, tr('काम', 'Jobs'), JobsScreen(jobs: _jobs, refresh: _refresh)),
+      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, tr('बिल', 'Bills'), const BillBook()),
       (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, tr('कमाई', 'Earnings'), const EarningsScreen()),
       (Icons.person_outline_rounded, Icons.person_rounded, tr('प्रोफाइल', 'Profile'), ProfileScreen(profile: profile, refresh: _refresh)),
     ];

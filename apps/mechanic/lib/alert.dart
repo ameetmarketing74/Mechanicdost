@@ -103,9 +103,14 @@ class _AlertScreenState extends State<AlertScreen> {
           ])),
           const SizedBox(height: 14),
           Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: MdColors.marigold, borderRadius: BorderRadius.circular(22)), child: Column(children: [
+            if (a['free_repair'] == true) ...[
+              Text(tr('वारंटी का काम', 'Warranty job'), style: textOf(context).headlineMedium),
+              Text(tr('यह आपकी अपनी मरम्मत है। मज़दूरी मुफ्त, नए पार्ट्स का पैसा मिलेगा।', 'You repaired this truck. Labour is free; new parts are paid.'), textAlign: TextAlign.center, style: textOf(context).bodyMedium),
+            ] else ...[
             Text(tr('आपकी कमाई', 'You earn'), style: textOf(context).bodyLarge),
             FittedBox(child: Text('${_rupees(a['earn_min_paise'])} – ${_rupees(a['earn_max_paise'])}', style: textOf(context).displaySmall)),
             Text(tr('कमीशन काटने के बाद। पार्ट्स अलग।', 'After commission. Parts are extra.'), style: textOf(context).bodySmall?.copyWith(color: MdColors.ink)),
+            ],
           ])),
           const SizedBox(height: 12),
           if (a['landmark'] != null) fact(Icons.signpost_rounded, a['landmark'] as String),

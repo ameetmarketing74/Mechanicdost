@@ -11,6 +11,7 @@ Highway breakdown help for Indian truck drivers. A driver presses SOS, nearby ch
 | `services/api` | API and dispatch worker (Node 22, TypeScript, Fastify) |
 | `db/migrations` | Postgres 16 + PostGIS tables |
 | `packages/md_core`, `packages/web` | Shared Flutter code, shared web code |
+| `store`, `tools/store` | Play Store texts and pictures, and the scripts that make them ([guide](docs/PLAY_STORE.md)) |
 | `tools/screenshots` | Pictures of every screen, and the end-to-end check |
 
 To connect the real database, hosting, SMS, notifications, maps and Play Store, follow [docs/CONNECT.md](docs/CONNECT.md).

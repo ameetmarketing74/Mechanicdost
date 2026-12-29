@@ -102,7 +102,7 @@ flutter build appbundle --release \
 
 Signing: create an upload key and `android/key.properties` in each app with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Keep both out of the repository and in a safe place, because a lost key is hard to replace.
 
-Play Console needs:
+Play Console needs (the store texts, pictures and videos are in [PLAY_STORE.md](PLAY_STORE.md)):
 - the privacy page `/en/privacy` and the account deletion page `/en/delete-account`
 - a declaration, with a short video, for the mechanic app's location use while a job is active
 - access for the reviewer: a Google account made for the review, with its number already added and, in the mechanic app, its documents approved. Write its email and password in Play Console, App access. `REVIEW_LOGIN` works only with `SMS_LOGIN=on`

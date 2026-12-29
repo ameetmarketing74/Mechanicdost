@@ -1,4 +1,6 @@
 node_modules/
+# Promo videos are large and can be made again
+store/**/*.mp4
 .env
 dist/
 build/

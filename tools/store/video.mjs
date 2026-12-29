@@ -13,8 +13,8 @@ import { open, OUT } from './lib.mjs';
 const [, , app = 'driver', lang = 'en', stills] = process.argv, FPS = 30, partner = app === 'mechanic';
 /** caption, picture, seconds, where the finger taps (app units) */
 const STORY = {
-  driver: [['scene', null, 2.6], ['home', 'b-repair-01-home', 2.8, [200, 380]], ['safety', 'b-repair-02-safety', 2.2, [206, 856]], ['fault', 'b-repair-03-fault', 2.4, [112, 140]], ['search', 'b-repair-05-searching', 2.8], ['way', 'b-repair-08-mechanic-on-the-way', 3.8], ['arrived', 'b-repair-09-mechanic-arrived', 2.8], ['approve', 'b-repair-10-estimate', 3.8, [272, 856]], ['repair', 'b-repair-12-repair-in-progress', 3], ['end', null, 3.8]],
-  mechanic: [['scene', null, 2.4], ['home', 'b-repair-01-online', 2.6, [206, 134]], ['alert', 'b-repair-02-job-alert', 3.6, [206, 800]], ['way', 'b-repair-04-on-the-way', 3.4, [206, 856]], ['code', 'b-repair-05-arrival-code', 2.4], ['check', 'b-repair-06-check-the-fault', 2.8, [206, 856]], ['estimate', 'b-repair-07-estimate', 3.4, [206, 856]], ['repair', 'b-repair-10-photos-and-bill', 3, [206, 856]], ['done', 'b-repair-14-job-complete', 3], ['end', null, 3.4]],
+  driver: [['scene', null, 2.6], ['home', 'b-repair-01-home', 2.6, [200, 480]], ['safety', 'b-repair-02-safety', 2, [206, 856]], ['fault', 'b-repair-03-fault', 2.4, [112, 140]], ['search', 'b-repair-05-searching', 2.4], ['way', 'b-repair-08-mechanic-on-the-way', 3.4], ['arrived', 'b-repair-09-mechanic-arrived', 2.4], ['approve', 'b-repair-10-estimate', 3.4, [272, 856]], ['repair', 'b-repair-12-repair-in-progress', 2.4], ['bill', 'b-repair-16-send-bill-to-owner', 3.2, [206, 856]], ['end', null, 3.2]],
+  mechanic: [['scene', null, 2.4], ['home', 'b-repair-01-online', 2.4, [206, 134]], ['alert', 'b-repair-02-job-alert', 3.2, [206, 800]], ['way', 'b-repair-04-on-the-way', 3, [206, 856]], ['code', 'b-repair-05-arrival-code', 2], ['check', 'b-repair-06-check-the-fault', 2.2, [206, 856]], ['estimate', 'b-repair-07-estimate', 3, [206, 856]], ['repair', 'b-repair-10-photos-and-bill', 2.4, [206, 856]], ['bill', 'b-repair-12-make-the-bill', 3.4, [206, 856]], ['done', 'b-repair-16-job-complete', 2.8], ['end', null, 3.2]],
 }[app];
 let at = 0;
 const beats = STORY.map(([key, name, length, tap]) => { const b = { key, name, tap, from: at, to: at + length, text: COPY[app][lang].video.captions[key], hide: name && hidden(app, name, lang) }; at += length; return b; });
@@ -32,12 +32,12 @@ await p.evaluate(async ({ beats, app, lang, partner }) => {
     const go = travelled(t), leaving = clamp(t - end - .35, 0, 9), gone = 330 * leaving ** 2 + 60 * leaving, sky = partner ? lerp(.5, 1, t / total) : lerp(0, .66, ease(t / total)), stopped = t >= stop && !leaving, hum = stopped ? 0 : Math.sin(t * 40) * .5;
     let art = '';
     if (partner) {
-      const parked = t >= start('check'), busy = parked && t < start('done') + .1;
+      const parked = t >= start('check'), busy = parked && t < start('bill');
       art += truck(470 + (travelled(stop) - go) + gone, 930, 3.4, { turn: gone / 13 * 17, blink: t < start('done') && t % .8 < .4, fixed: t >= start('done'), lights: leaving ? 1 : 0, bounce: leaving ? hum : 0 });
       art += bike(130, 985, 2, { turn: go / 43 * 57.3, bounce: hum, light: parked ? 0 : clamp(1.6 - sky * 1.6), rider: !busy });
       if (busy) art += working(560, 972, 2.1, t > start('repair') ? Math.sin(t * 9) * 9 : 0);
     } else {
-      const way = start('way') + .4, came = ease((t - way) / 3), here = t >= start('arrived') - .1, busy = here && !leaving, bx = lerp(-420, 40, came);
+      const way = start('way') + .4, came = ease((t - way) / 3), here = t >= start('arrived') - .1, busy = here && t < start('bill'), bx = lerp(-420, 40, came);
       if (t < stop) art += truck(470, 930, 3.4, { turn: go / 44 * 57.3, lights: 1, bounce: hum });
       else art += truck(470 + gone, 930, 3.4, { turn: gone / 44 * 57.3, blink: t < start('repair') && t % .8 < .4, fixed: t > start('repair') + 1.6, lights: leaving ? 1 : 0, bounce: leaving ? hum : 0 });
       if (t > stop + .3 && !leaving) art += `<g opacity="${clamp((t - stop - .3) * 4)}">${triangle(412, 978, 1.8)}</g>`;

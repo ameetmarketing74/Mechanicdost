@@ -2,7 +2,7 @@
 2. Mechanic home screen showing that they are online
 3. Map with the route from the mechanic to the truck
 4. Form for an itemised estimate of labour and parts
-5. Completed job with photos before and after the repair
-6. Pictures to choose which truck faults you repair
-7. Work hours, night work and holiday settings
-8. Screen to add a photo ID and an address proof
+5. A finished bill with garage name, work, parts and repair warranty
+6. Bill book with paid and unpaid bills
+7. Pictures to choose which truck faults you repair
+8. Work hours, night work and holiday settings

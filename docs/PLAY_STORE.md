@@ -39,17 +39,18 @@ Suggested category for both: Auto & Vehicles.
 
 - No ranking, price, "free", "new", "best" or "download" words in titles, short descriptions or pictures.
 - No invented users, ratings or reviews. The descriptions say that names and ratings in the pictures are examples.
-- No arrival-time promise and no income promise.
+- No arrival-time promise and no income promise. Repair warranty is given by the mechanic, not by MechanicDost.
 - Mechanics are described as "ID checked", which is what the team does. Do not write "police verified" or "guaranteed".
 
 ## Before publishing
 
 1. Confirm the first highway. Both descriptions say Delhi to Jaipur.
 2. Publish the website first: the privacy page and the account deletion page must open. See [CONNECT.md](CONNECT.md).
-3. Add a support email. It is public on the listing.
-4. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
-5. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
-6. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
+3. Ask an accountant to check the bills and GST lines, because the mechanic listing mentions GST bills.
+4. Add a support email. It is public on the listing.
+5. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
+6. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
+7. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
 
 ## Data safety answers (draft)
 
@@ -60,11 +61,12 @@ Based on the code today. Check it again after SMS, calls, maps and notifications
 | Approximate and precise location | Yes | Yes | Find and reach the truck |
 | Name, phone number, user ID | Yes | Yes | Account, and contact during a job |
 | Address, other personal info (ID and address proof) | No | Yes | Checking mechanics |
-| Photos | Optional | Yes | Fault, work, bills, profile, documents |
+| Photos | Optional | Yes | Fault, work, bills, profile, truck papers, ID documents |
+| Contacts or other people's details (name, phone, truck number) | Optional, the owner's number | Optional, their own customers | Sending and keeping bills |
 | Voice recordings | Optional | Optional | Voice notes |
 | In-app messages | Optional | Optional | Chat during a job |
 | Purchase history (repairs and bills) | Yes | Yes | Job record |
-| Other financial info (UPI ID, commission) | No | Yes | Direct payment, commission record |
+| Other financial info (UPI ID, GST number, commission, expenses) | No | Yes | Direct payment, bills, monthly account |
 | Device ID (notification token) | After Firebase | After Firebase | Job alerts |
 
 Drivers and mechanics see each other's details during a job because they asked for that job. No advertising and no sale of data. The mechanic app also needs the foreground service (location) declaration, with a short screen recording.

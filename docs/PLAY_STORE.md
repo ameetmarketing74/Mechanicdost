@@ -40,6 +40,7 @@ Suggested category for both: Auto & Vehicles.
 - No ranking, price, "free", "new", "best" or "download" words in titles, short descriptions or pictures.
 - No invented users, ratings or reviews. The descriptions say that names and ratings in the pictures are examples.
 - No arrival-time promise and no income promise. Repair warranty is given by the mechanic, not by MechanicDost.
+- No mention of SMS until SMS is connected. The app's "Send the bill to the owner" screen mentions it, so do not use that screen.
 - Mechanics are described as "ID checked", which is what the team does. Do not write "police verified" or "guaranteed".
 
 ## Before publishing
@@ -49,12 +50,11 @@ Suggested category for both: Auto & Vehicles.
 3. Ask an accountant to check the bills and GST lines, because the mechanic listing mentions GST bills.
 4. Turn on live online payment with Cashfree ([CONNECT.md](CONNECT.md), part 9), because both listings say bills can be paid online. If the apps go out before that, take the online payment lines out first.
 5. Finish Firebase ([CONNECT.md](CONNECT.md)), and add Google Play's own signing key fingerprint once the app is in Play Console. Without it, sign-in fails for people who install from Play.
-6. Connect SMS, because driver screenshot 4 and the driver video show the line "The owner is told in the app and by SMS".
-7. Prepare the reviewer's Google account, see below.
-8. Add a support email. It is public on the listing.
-9. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
-10. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
-11. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
+6. Prepare the reviewer's Google account, see below.
+7. Add a support email. It is public on the listing.
+8. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
+9. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
+10. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
 
 ## Access for Google's reviewers
 

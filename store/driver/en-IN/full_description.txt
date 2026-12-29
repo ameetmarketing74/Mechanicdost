@@ -30,7 +30,7 @@ WHILE YOU WAIT
 • Share a live link of the job with your owner or family.
 • Find diesel, a dhaba, a puncture shop or a hospital near you in your maps app.
 • Add the e-way bill expiry time and the app reminds you.
-• Weak internet? The app keeps trying to send your request, and can fill in an SMS for you.
+• Weak internet? The app keeps trying to send your request.
 
 MECHANICS WHOSE ID IS CHECKED
 A mechanic can take jobs only after our team has checked a photo ID and an address proof. After the repair you can rate the work, and report a problem if the fault comes back or the bill is wrong.

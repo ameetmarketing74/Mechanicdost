@@ -39,7 +39,7 @@ WHILE YOU WAIT
 • Share a live link of the job with your owner or family.
 • Find diesel, a dhaba, a puncture shop or a hospital near you in your maps app.
 • Add the e-way bill expiry time and the app reminds you.
-• Weak internet? The app keeps trying to send your request, and can fill in an SMS for you.
+• Weak internet? The app keeps trying to send your request.
 
 MECHANICS WHOSE ID IS CHECKED
 A mechanic can take jobs only after our team has checked a photo ID and an address proof. After the repair you can rate the work, and report a problem if the fault comes back or the bill is wrong.
@@ -54,13 +54,13 @@ MechanicDost is not an emergency service. If someone is hurt or there is a fire,
         ['b-repair-01-home', 'Truck broken down?\nPress SOS'],
         ['b-repair-08-mechanic-on-the-way', 'See your mechanic\ncoming on the map'],
         ['f-owner-13-approve', 'No work starts\nwithout your yes'],
-        ['b-repair-16-send-bill-to-owner', 'Send the bill\nto the truck owner'],
+        ['b-repair-17-sent-to-owner', 'Send the bill\nto the truck owner', [8, 324, 396, 76]],
         ['f-owner-06-truck-papers', 'Reminders before\ntruck papers expire'],
         ['b-repair-03-fault', 'Tap the picture.\nNo typing needed'],
         ['f-owner-05-trucks-and-drivers', 'Owners: all trucks\nin one place'],
         ['d-live-01-mechanic-on-the-way', 'E-way bill time\nalways in view', [8, 760, 396, 82]],
       ],
-      alt: ['Driver home screen with a red SOS button and pictures of truck faults', 'Map with the mechanic on the way to the truck and the arrival code', 'Repair estimate waiting for approval, with Approve and Reject buttons', 'Sending a repair bill to the owner: pay the mechanic, pay me back, or records only', 'Insurance, fitness, PUC and permit dates of one truck, with days left', 'Eight pictures to choose the fault, from tyre to overheating', 'List of trucks and drivers for a truck owner', 'Mechanic on the way, with time left on the e-way bill'],
+      alt: ['Driver home screen with a red SOS button and pictures of truck faults', 'Map with the mechanic on the way to the truck and the arrival code', 'Repair estimate waiting for approval, with Approve and Reject buttons', 'Repair bill with a 30-day warranty, marked as sent to the truck owner', 'Insurance, fitness, PUC and permit dates of one truck, with days left', 'Eight pictures to choose the fault, from tyre to overheating', 'List of trucks and drivers for a truck owner', 'Mechanic on the way, with time left on the e-way bill'],
       feature: 'Truck breakdown?\nGet highway help',
       video: { title: 'MechanicDost: find a truck mechanic on the highway', description: 'See how MechanicDost works when a truck breaks down on the highway: press SOS, choose the fault, follow the mechanic on the map, approve the estimate, send the bill to the owner, and get moving again.\n\nIn Hindi and English, for truck drivers and truck owners in India. Names, times and ratings are examples.', captions: { scene: 'Truck broken down\non the highway?', home: 'Press SOS', safety: 'Is everyone safe?', fault: 'Tap what is wrong', search: 'Nearby mechanics\nget an alert', way: 'Follow the mechanic\non the map', arrived: 'They check the truck\nand take photos', approve: 'You approve\nthe estimate first', repair: 'Then the repair\nstarts', bill: 'Send the bill\nto the truck owner', end: 'Help on the highway,\nin Hindi and English' } },
     },
@@ -99,7 +99,7 @@ MechanicDost is not an emergency service. If someone is hurt or there is a fire,
 • मालिक या परिवार को काम का लाइव लिंक भेजें।
 • पास का डीज़ल पंप, ढाबा, पंचर की दुकान या अस्पताल अपने मैप्स ऐप में ढूंढें।
 • ई-वे बिल खत्म होने का समय डालें, ऐप याद दिलाएगा।
-• इंटरनेट कमज़ोर है? ऐप कोशिश करता रहता है और SMS भी तैयार कर देता है।
+• इंटरनेट कमज़ोर है? ऐप आपकी मांग भेजने की कोशिश करता रहता है।
 
 पहचान पत्र जांचे हुए मैकेनिक
 फोटो पहचान पत्र और पते का सबूत जांचने के बाद ही मैकेनिक को काम मिलता है। मरम्मत के बाद रेटिंग दें। वही खराबी लौट आए या बिल गलत हो तो ऐप में शिकायत करें।
@@ -114,13 +114,13 @@ MechanicDost आपातकालीन सेवा नहीं है। च
         ['b-repair-01-home', 'ट्रक खराब?\nSOS दबाएं'],
         ['b-repair-08-mechanic-on-the-way', 'मैकेनिक को नक्शे पर\nआते हुए देखें'],
         ['f-owner-13-approve', 'आपकी मंज़ूरी के बाद\nही काम शुरू'],
-        ['b-repair-16-send-bill-to-owner', 'ट्रक मालिक को\nबिल भेजें'],
+        ['b-repair-17-sent-to-owner', 'ट्रक मालिक को\nबिल भेजें', [8, 324, 396, 76]],
         ['f-owner-06-truck-papers', 'कागज़ खत्म होने से\nपहले याद दिलाए'],
         ['b-repair-03-fault', 'तस्वीर दबाएं,\nलिखना नहीं पड़ेगा'],
         ['f-owner-05-trucks-and-drivers', 'मालिक के सारे ट्रक\nएक जगह'],
         ['d-live-01-mechanic-on-the-way', 'ई-वे बिल का समय\nहमेशा सामने', [8, 760, 396, 82]],
       ],
-      alt: ['ड्राइवर की होम स्क्रीन, लाल SOS बटन और खराबी की तस्वीरें', 'नक्शे पर ट्रक की ओर आता मैकेनिक और पहुंचने का कोड', 'मंज़ूरी के लिए रुका खर्च का अनुमान', 'मालिक को मरम्मत का बिल भेजने की स्क्रीन', 'एक ट्रक के बीमा, फिटनेस, PUC और परमिट की तारीखें', 'खराबी चुनने के लिए आठ तस्वीरें, टायर से गर्म होने तक', 'मालिक के ट्रक और ड्राइवर की सूची', 'रास्ते में मैकेनिक और ई-वे बिल का बचा समय'],
+      alt: ['ड्राइवर की होम स्क्रीन, लाल SOS बटन और खराबी की तस्वीरें', 'नक्शे पर ट्रक की ओर आता मैकेनिक और पहुंचने का कोड', 'मंज़ूरी के लिए रुका खर्च का अनुमान', '30 दिन की वारंटी वाला मरम्मत का बिल, जो मालिक को भेज दिया गया है', 'एक ट्रक के बीमा, फिटनेस, PUC और परमिट की तारीखें', 'खराबी चुनने के लिए आठ तस्वीरें, टायर से गर्म होने तक', 'मालिक के ट्रक और ड्राइवर की सूची', 'रास्ते में मैकेनिक और ई-वे बिल का बचा समय'],
       feature: 'हाईवे पर ट्रक खराब?\nमदद पास है',
       video: { title: 'MechanicDost: हाईवे पर ट्रक मैकेनिक कैसे बुलाएं', description: 'हाईवे पर ट्रक खराब हो जाए तो MechanicDost कैसे काम करता है: SOS दबाएं, खराबी चुनें, मैकेनिक को नक्शे पर देखें, खर्च मंज़ूर करें, मालिक को बिल भेजें और फिर से चल पड़ें।\n\nभारत के ट्रक ड्राइवर और ट्रक मालिक के लिए, हिंदी और English में। नाम, समय और रेटिंग उदाहरण हैं।', captions: { scene: 'हाईवे पर\nट्रक खराब?', home: 'SOS दबाएं', safety: 'सब सुरक्षित हैं?', fault: 'खराबी चुनें', search: 'पास के मैकेनिक को\nखबर जाती है', way: 'मैकेनिक को नक्शे पर\nआते देखें', arrived: 'वह ट्रक जांचकर\nफोटो लेता है', approve: 'पहले आप खर्च\nमंज़ूर करते हैं', repair: 'फिर मरम्मत\nशुरू होती है', bill: 'ट्रक मालिक को\nबिल भेजें', end: 'हाईवे पर मदद,\nहिंदी और English में' } },
     },
@@ -271,7 +271,7 @@ export const HIDE = {
     'f-owner-13-approve': [...rows(272, 303, 334, 380), [205, 838, 150, 34, { en: 'first', hi: 'last' }]],
     'b-repair-10-estimate': [[60, 264, 325, 28, 'bar'], ...rows(332, 363, 394, 440), [205, 838, 150, 34, { en: 'first', hi: 'last' }]],
     'b-repair-12-repair-in-progress': rows(272, 303, 334, 380),
-    'b-repair-16-send-bill-to-owner': rows(98),
+    'b-repair-17-sent-to-owner': rows(100, 131, 162, 193, 239),
   },
   mechanic: {
     'b-repair-01-online': [[95, 448, 150, 30, 'bar'], [290, 450, 95, 24, 'bar']],

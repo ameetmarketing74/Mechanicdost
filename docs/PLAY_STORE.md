@@ -47,10 +47,11 @@ Suggested category for both: Auto & Vehicles.
 1. Confirm the first highway. Both descriptions say Delhi to Jaipur.
 2. Publish the website first: the privacy page and the account deletion page must open. See [CONNECT.md](CONNECT.md).
 3. Ask an accountant to check the bills and GST lines, because the mechanic listing mentions GST bills.
-4. Add a support email. It is public on the listing.
-5. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
-6. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
-7. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
+4. Turn on live online payment with Cashfree ([CONNECT.md](CONNECT.md), part 9), because both listings say bills can be paid online. If the apps go out before that, take the online payment lines out first.
+5. Add a support email. It is public on the listing.
+6. A personal developer account made after 13 November 2023 needs a closed test with at least 12 testers for 14 days in a row before production.
+7. Upload the videos to YouTube as Public or Unlisted, allow embedding, turn off ads, not age-restricted.
+8. After Play gives the two app links, set `NEXT_PUBLIC_DRIVER_APP_URL` and `NEXT_PUBLIC_MECHANIC_APP_URL` on the website.
 
 ## Data safety answers (draft)
 
@@ -65,8 +66,8 @@ Based on the code today. Check it again after SMS, calls, maps and notifications
 | Contacts or other people's details (name, phone, truck number) | Optional, the owner's number | Optional, their own customers | Sending and keeping bills |
 | Voice recordings | Optional | Optional | Voice notes |
 | In-app messages | Optional | Optional | Chat during a job |
-| Purchase history (repairs and bills) | Yes | Yes | Job record |
-| Other financial info (UPI ID, GST number, commission, expenses) | No | Yes | Direct payment, bills, monthly account |
+| Purchase history (repairs and bills) | Yes | Yes | Job record, and whether a bill was paid online or in cash |
+| Other financial info (UPI ID, GST number, commission, expenses) | No | Yes | Paying the mechanic, bills, monthly account |
 | Device ID (notification token) | After Firebase | After Firebase | Job alerts |
 
-Drivers and mechanics see each other's details during a job because they asked for that job. No advertising and no sale of data. The mechanic app also needs the foreground service (location) declaration, with a short screen recording.
+Drivers and mechanics see each other's details during a job because they asked for that job. Card, UPI and bank details for online payment are typed on Cashfree's page in the browser, not in the app. Cashfree gets the bill amount and the mobile number on the job. No advertising and no sale of data. The mechanic app also needs the foreground service (location) declaration, with a short screen recording.

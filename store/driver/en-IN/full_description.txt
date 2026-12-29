@@ -10,7 +10,7 @@ FOR TRUCK DRIVERS
 • Call or message the mechanic from the app.
 • Give the arrival code only when the mechanic is standing in front of you.
 • See an itemised estimate for labour, parts and visit fee. Work starts only after it is approved.
-• Check the repair first, then pay the mechanic directly by UPI or cash.
+• Check the repair first, then pay the bill online by UPI, card or net banking, or pay the mechanic in cash.
 • Get a proper repair bill and send it to the truck owner in two taps. Ask them to pay the mechanic, pay you back, or only keep it.
 • When the mechanic gives a repair warranty, it is saved with the bill. If the same fault comes back in that time, we call the same mechanic first, and their labour is free.
 
@@ -19,7 +19,7 @@ FOR TRUCK OWNERS AND FLEETS
 • Get a mechanic for any of your trucks, even when you are far away.
 • Set an approval limit. You are asked before the spending goes above it.
 • Choose preferred mechanics, who get priority for your trucks.
-• Receive repair bills from your drivers, and mark them paid.
+• Receive repair bills from your drivers, pay them online, or mark them paid.
 • Keep insurance, fitness, PUC, permit, road tax and RC dates for every truck. The app reminds you before a paper expires.
 • Keep a service record and get reminded of the next service.
 • See repair costs and stopped hours for each truck, and share them as a PDF or an Excel file.

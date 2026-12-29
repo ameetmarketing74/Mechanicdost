@@ -19,7 +19,7 @@ FOR TRUCK DRIVERS
 • Call or message the mechanic from the app.
 • Give the arrival code only when the mechanic is standing in front of you.
 • See an itemised estimate for labour, parts and visit fee. Work starts only after it is approved.
-• Check the repair first, then pay the mechanic directly by UPI or cash.
+• Check the repair first, then pay the bill online by UPI, card or net banking, or pay the mechanic in cash.
 • Get a proper repair bill and send it to the truck owner in two taps. Ask them to pay the mechanic, pay you back, or only keep it.
 • When the mechanic gives a repair warranty, it is saved with the bill. If the same fault comes back in that time, we call the same mechanic first, and their labour is free.
 
@@ -28,7 +28,7 @@ FOR TRUCK OWNERS AND FLEETS
 • Get a mechanic for any of your trucks, even when you are far away.
 • Set an approval limit. You are asked before the spending goes above it.
 • Choose preferred mechanics, who get priority for your trucks.
-• Receive repair bills from your drivers, and mark them paid.
+• Receive repair bills from your drivers, pay them online, or mark them paid.
 • Keep insurance, fitness, PUC, permit, road tax and RC dates for every truck. The app reminds you before a paper expires.
 • Keep a service record and get reminded of the next service.
 • See repair costs and stopped hours for each truck, and share them as a PDF or an Excel file.
@@ -79,7 +79,7 @@ MechanicDost is not an emergency service. If someone is hurt or there is a fire,
 • ऐप से ही कॉल करें या संदेश भेजें।
 • पहुंचने का कोड तभी बताएं जब मैकेनिक सामने हो।
 • मज़दूरी, पार्ट्स और आने के खर्च का पूरा अनुमान देखें। मंज़ूरी के बाद ही काम शुरू होता है।
-• पहले काम जांचें, फिर मैकेनिक को सीधे UPI या नकद दें।
+• पहले काम जांचें, फिर बिल ऑनलाइन दें (UPI, कार्ड या नेट बैंकिंग) या मैकेनिक को नकद दें।
 • मरम्मत का पक्का बिल पाएं और दो टैप में ट्रक मालिक को भेजें। उनसे कहें कि मैकेनिक को पैसे दें, आपको लौटाएं, या सिर्फ हिसाब में रखें।
 • मैकेनिक मरम्मत की वारंटी दे तो वह बिल के साथ रहती है। उस समय में वही खराबी लौटे तो पहले उसी मैकेनिक को बुलाते हैं और उसकी मज़दूरी नहीं लगती।
 
@@ -88,7 +88,7 @@ MechanicDost is not an emergency service. If someone is hurt or there is a fire,
 • दूर बैठकर भी अपने किसी भी ट्रक के लिए मैकेनिक बुलाएं।
 • मंज़ूरी की सीमा तय करें। उससे ऊपर के खर्च पर पहले आपसे पूछा जाएगा।
 • पसंदीदा मैकेनिक चुनें, आपके ट्रक के काम में उन्हें प्राथमिकता मिलेगी।
-• ड्राइवर के भेजे मरम्मत के बिल देखें और भुगतान दर्ज करें।
+• ड्राइवर के भेजे मरम्मत के बिल देखें, ऑनलाइन पैसे दें या भुगतान दर्ज करें।
 • हर ट्रक का बीमा, फिटनेस, PUC, परमिट, रोड टैक्स और RC की तारीख रखें। कागज़ खत्म होने से पहले ऐप याद दिलाएगा।
 • सर्विस का रिकॉर्ड रखें और अगली सर्विस की याद पाएं।
 • हर ट्रक का खर्च और रुका समय देखें, PDF या Excel में भेजें।
@@ -128,7 +128,7 @@ MechanicDost आपातकालीन सेवा नहीं है। च
   mechanic: {
     en: {
       title: 'MechanicDost Partner: Jobs',
-      short: 'Truck mechanic jobs near you. Take repair work, make bills, get paid directly.',
+      short: 'Truck mechanic jobs near you. Take repair work, make bills, track payments.',
       full: `Are you a truck mechanic on or near a highway? MechanicDost Partner brings truck repair jobs near you to your phone. Go online, and when a truck breaks down nearby your phone rings. You see the fault, the distance and what you can earn before you say yes.
 
 Made for truck mechanics, tyre shops, auto electricians and garages in India, in Hindi and English.
@@ -153,8 +153,9 @@ MAKE BILLS ON YOUR PHONE
 • Make bills for your own customers too, with no commission.
 • Your bill book shows who has paid and who still has to pay. Share a bill or send a reminder.
 
-GET PAID DIRECTLY
-• The customer pays you by UPI or cash. The money does not wait with us.
+ONLINE OR CASH, WITH A CLEAR ACCOUNT
+• Customers pay for app jobs online by UPI, card or net banking, or give you cash.
+• Money paid online comes to MechanicDost first. Your share, less commission, is then sent to you, and the app shows what you are owed.
 • See today's, this week's and this month's earnings, add your expenses, and see what is left.
 • Commission is charged on labour, visit and night fees, never on parts. Every charge is listed in the app.
 
@@ -188,11 +189,11 @@ Names, jobs, times and ratings in the pictures are examples.`,
       ],
       alt: ['New job alert with the fault, distance and time to reach', 'Mechanic home screen showing that they are online', 'Map with the route from the mechanic to the truck', 'Form for an itemised estimate of labour and parts', 'A finished bill with garage name, work, parts and repair warranty', 'Bill book with paid and unpaid bills', 'Pictures to choose which truck faults you repair', 'Work hours, night work and holiday settings'],
       feature: 'Truck repair jobs\nnear you',
-      video: { title: 'MechanicDost Partner: truck repair jobs near you', description: 'See how truck mechanics get highway repair jobs with MechanicDost Partner: go online, take a job, reach the truck, send the estimate, repair it, make the bill and get paid directly.\n\nIn Hindi and English, for truck mechanics in India. Names, times and ratings are examples.', captions: { scene: 'Truck mechanic\non the highway?', home: 'Go online', alert: 'Your phone rings\nfor nearby jobs', way: 'Get directions\nto the truck', code: 'Enter the\narrival code', check: 'Check the fault,\ntake a photo', estimate: 'Send the estimate\nfor approval', repair: 'Repair, and\nkeep photos', bill: 'Make the bill\non your phone', done: 'Work done.\nPaid to you directly', end: 'Highway repair jobs,\nin Hindi and English' } },
+      video: { title: 'MechanicDost Partner: truck repair jobs near you', description: 'See how truck mechanics get highway repair jobs with MechanicDost Partner: go online, take a job, reach the truck, send the estimate, repair it, make the bill, and get paid online or in cash.\n\nIn Hindi and English, for truck mechanics in India. Names, times and ratings are examples.', captions: { scene: 'Truck mechanic\non the highway?', home: 'Go online', alert: 'Your phone rings\nfor nearby jobs', way: 'Get directions\nto the truck', code: 'Enter the\narrival code', check: 'Check the fault,\ntake a photo', estimate: 'Send the estimate\nfor approval', repair: 'Repair, and\nkeep photos', bill: 'Make the bill\non your phone', done: 'Work done.\nPaid online or in cash', end: 'Highway repair jobs,\nin Hindi and English' } },
     },
     hi: {
       title: 'MechanicDost Partner: ट्रक काम',
-      short: 'ट्रक मैकेनिक के लिए पास का काम। मरम्मत करें, बिल बनाएं, पैसा सीधे पाएं।',
+      short: 'ट्रक मैकेनिक के लिए पास का काम। मरम्मत करें, बिल बनाएं, हिसाब रखें।',
       full: `आप हाईवे पर या उसके पास ट्रक मैकेनिक हैं? MechanicDost Partner आपके पास के ट्रक मरम्मत के काम सीधे फोन पर लाता है। ऑनलाइन जाएं, और पास में ट्रक खराब होते ही आपका फोन बजेगा। काम लेने से पहले खराबी, दूरी और आपकी कमाई दिखती है।
 
 भारत के ट्रक मैकेनिक, टायर की दुकान, ऑटो इलेक्ट्रीशियन और गैराज के लिए, हिंदी और English में।
@@ -217,8 +218,9 @@ Names, jobs, times and ratings in the pictures are examples.`,
 • अपने ग्राहकों का बिल भी बनाएं, बिना कमीशन।
 • बिल बुक में देखें किसने पैसे दिए और किसके बाकी हैं। बिल शेयर करें या याद दिलाएं।
 
-पैसा सीधे आपको
-• ग्राहक आपको UPI या नकद देता है। पैसा हमारे पास नहीं रुकता।
+ऑनलाइन या नकद, साफ हिसाब
+• ऐप के काम का पैसा ग्राहक ऑनलाइन (UPI, कार्ड या नेट बैंकिंग) या नकद देता है।
+• ऑनलाइन पैसा पहले MechanicDost के पास आता है। फिर कमीशन काटकर आपका हिस्सा आपको भेजा जाता है, और कितना मिलना है यह ऐप में दिखता है।
 • आज, इस हफ्ते और इस महीने की कमाई देखें, खर्च जोड़ें और जानें कि कितना बचा।
 • कमीशन मज़दूरी, आने के खर्च और रात के खर्च पर लगता है, पार्ट्स पर नहीं। हर कमीशन ऐप में लिखा रहता है।
 
@@ -252,7 +254,7 @@ Names, jobs, times and ratings in the pictures are examples.`,
       ],
       alt: ['नए काम की खबर, खराबी, दूरी और पहुंचने का समय', 'मैकेनिक की होम स्क्रीन, ऑनलाइन', 'नक्शे पर मैकेनिक से ट्रक तक का रास्ता', 'मज़दूरी और पार्ट्स के अनुमान का फॉर्म', 'गैराज के नाम, काम, पार्ट्स और वारंटी वाला तैयार बिल', 'बिल बुक, जिसमें मिले और बाकी पैसे दिखते हैं', 'आप क्या ठीक करते हैं, यह चुनने की तस्वीरें', 'काम का समय, रात का काम और छुट्टी'],
       feature: 'ट्रक मरम्मत का काम\nआपके पास',
-      video: { title: 'MechanicDost Partner: ट्रक मैकेनिक के लिए पास का काम', description: 'MechanicDost Partner से हाईवे पर काम कैसे मिलता है: ऑनलाइन जाएं, काम लें, ट्रक तक पहुंचें, अनुमान भेजें, मरम्मत करें, बिल बनाएं और पैसा सीधे पाएं।\n\nभारत के ट्रक मैकेनिक के लिए, हिंदी और English में। नाम, समय और रेटिंग उदाहरण हैं।', captions: { scene: 'हाईवे के\nट्रक मैकेनिक?', home: 'ऑनलाइन जाएं', alert: 'पास का काम आते ही\nफोन बजेगा', way: 'ट्रक तक का\nरास्ता देखें', code: 'पहुंचने का\nकोड डालें', check: 'खराबी जांचें,\nफोटो लें', estimate: 'मंज़ूरी के लिए\nअनुमान भेजें', repair: 'मरम्मत करें,\nफोटो रखें', bill: 'फोन पर ही\nबिल बनाएं', done: 'काम पूरा।\nपैसा सीधे आपको', end: 'हाईवे का काम,\nहिंदी और English में' } },
+      video: { title: 'MechanicDost Partner: ट्रक मैकेनिक के लिए पास का काम', description: 'MechanicDost Partner से हाईवे पर काम कैसे मिलता है: ऑनलाइन जाएं, काम लें, ट्रक तक पहुंचें, अनुमान भेजें, मरम्मत करें, बिल बनाएं और ऑनलाइन या नकद पैसे पाएं।\n\nभारत के ट्रक मैकेनिक के लिए, हिंदी और English में। नाम, समय और रेटिंग उदाहरण हैं।', captions: { scene: 'हाईवे के\nट्रक मैकेनिक?', home: 'ऑनलाइन जाएं', alert: 'पास का काम आते ही\nफोन बजेगा', way: 'ट्रक तक का\nरास्ता देखें', code: 'पहुंचने का\nकोड डालें', check: 'खराबी जांचें,\nफोटो लें', estimate: 'मंज़ूरी के लिए\nअनुमान भेजें', repair: 'मरम्मत करें,\nफोटो रखें', bill: 'फोन पर ही\nबिल बनाएं', done: 'काम पूरा।\nपैसे ऑनलाइन या नकद', end: 'हाईवे का काम,\nहिंदी और English में' } },
     },
   },
 };

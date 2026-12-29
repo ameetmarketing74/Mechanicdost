@@ -1,5 +1,7 @@
 # Connect MechanicDost to real services
 
+For the temporary set-up on Vercel, read [On Vercel](#on-vercel) first: it replaces steps 1 to 3.
+
 Do these in order. Steps 1 to 5 put the product online. Steps 6 to 10 make it ready for the public.
 
 ## 1. Database
@@ -15,9 +17,8 @@ Any Postgres 16 or later with the PostGIS extension works. Choose the Mumbai reg
 Tested on Supabase's own Postgres 17 image. Do these instead of steps 1 and 2 above, then step 3.
 
 1. Create a project in the Mumbai region, `ap-south-1`. The migration turns on PostGIS by itself, in the `extensions` schema.
-2. In the dashboard, open **Connect** and copy the **Session pooler** address (port 5432). It works from any host. The direct address needs IPv6. Do not use the transaction pooler (port 6543).
-3. In Database settings, turn on **Enforce SSL** and download the certificate. Put it on the server and add it to the address. Without this the connection is not encrypted, and `sslmode=require` alone fails because Supabase signs its own certificate:
-   `postgresql://postgres.<ref>:<password>@<pooler host>:5432/postgres?sslmode=verify-full&sslrootcert=/path/to/certificate.crt`
+2. In the dashboard, open **Connect** and copy the **Session pooler** address (port 5432). It works from any host. The direct address needs IPv6. Do not use the transaction pooler (port 6543) here; it is only for Vercel.
+3. In Database settings, turn on **Enforce SSL**. On the server set `DATABASE_SSL=supabase` and leave `sslmode` out of the address. The connection is then encrypted and checked against Supabase's own certificate, which is in the code.
 4. The session pooler allows 15 connections in total by default. Set `DATABASE_POOL_MAX` to 8 for the API and 4 for the worker.
 5. After `npm run migrate`, turn off the **Data API** in the project settings. We do not use it.
 
@@ -33,7 +34,7 @@ Both run from `services/api`, with the settings listed in [.env.example](../.env
 
 - API: `node src/server.ts`. Health check: `/health`.
 - Worker: `node src/worker.ts`. It must always be running, because it sends the alerts. Hosting that sleeps or only runs on request does not suit it.
-- Files: `UPLOAD_DIR` must be a disk that survives restarts. It holds ID documents, so back it up and keep it private. For S3 or similar storage, replace `diskStorage` in `src/connectors/index.ts` (two functions, `put` and `get`).
+- Files: `UPLOAD_DIR` must be a disk that survives restarts. It holds ID documents, so back it up and keep it private. Or use a private Supabase bucket: set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 - If the host puts a proxy in front, keep one proxy only. The API trusts it for the visitor's address used in rate limits.
 
 `services/api/Dockerfile` builds one image for both.
@@ -53,6 +54,49 @@ Build with `apps/Dockerfile`, or on a Next.js host with `apps/website` and `apps
 | `NEXT_PUBLIC_MAP_TILES`, `NEXT_PUBLIC_MAP_CREDIT` | yes | yes | Map pictures, see step 7 |
 
 `NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after a change. After launch, send `/sitemap.xml` to Google Search Console.
+
+## On Vercel
+
+Temporary, until there is a server. Three Vercel projects come from this one repository, each with its own **Root Directory**. Their settings are in the `vercel.json` files: functions run in Mumbai, and only `main` is deployed. The business needs Vercel's Pro plan, because the free plan is for non-commercial use.
+
+| Project | Root Directory | Address |
+| --- | --- | --- |
+| Website | `apps/website` | mechanicdost.ameetpandey.com |
+| CRM | `apps/admin` | crm.mechanicdost.ameetpandey.com |
+| API | `services/api` | api.mechanicdost.ameetpandey.com |
+
+What is different from a server:
+
+- **No worker.** The database calls the API instead: every 5 seconds when a search or message is due, and once a minute for the rest. An alert can leave up to about 5 seconds later than with the worker.
+- **No disk.** Files go to a private Supabase bucket. The API refuses to start without it.
+- **Files above 4.5 MB are refused** by Vercel. The apps shrink photos well below that.
+- **Limits on repeated tries** are counted per running copy of the API, and all CRM sign-ins count as one caller. The limit per staff account (10 tries in 15 minutes) is in the database and works as before.
+
+Settings for the API project, for **Production** only, marked Sensitive where secret:
+
+| Setting | Value |
+| --- | --- |
+| `DATABASE_URL` (secret) | Supabase, Connect, **Transaction pooler**, port 6543, with the password filled in |
+| `DATABASE_SSL` | `supabase` |
+| `DATABASE_POOL_MAX` | `5` |
+| `APP_SECRET` (secret) | a long random text. Keep a copy: it moves to the new server |
+| `WEBSITE_URL`, `CRM_URL`, `PUBLIC_API_URL` | the three addresses, with `https://` |
+| `CORS_ORIGINS` | the website and CRM addresses, with a comma between |
+| `FIREBASE_PROJECT_ID` | the Firebase project ID |
+| `FCM_SERVICE_ACCOUNT` (secret) | step 5.7 |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `SUPABASE_SECRET_KEY` (secret) | Supabase, Project Settings, API Keys, a secret key |
+| `CASHFREE_...` (secret) | step 9 |
+
+The website and CRM use the settings of step 3. Never add `TEST_LOGIN`.
+
+Then:
+
+1. In Supabase Storage, create a **private** bucket named `uploads`.
+2. In the Supabase SQL editor, run [schedule.sql](../db/vercel/schedule.sql) with the API's address filled in.
+3. For the first administrator, run `select background.call('admin-link', '{"email": "you@example.com"}');`, wait a few seconds, then `select content from net._http_response order by id desc limit 1;`. Open the link and choose a password. It works once, for 24 hours. Whoever has it can sign in, so do not share it.
+
+**Moving to a server later:** set up steps 2 and 3 there with the same `APP_SECRET`, database and `SUPABASE_` settings, start the worker, run [stop.sql](../db/vercel/stop.sql), then point the subdomains at the server. The apps have the API address built in, so keep `api.mechanicdost.ameetpandey.com` working until every installed app is updated, even with a new domain.
 
 ## 4. SMS and calls
 

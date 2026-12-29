@@ -13,6 +13,16 @@ export async function tick() {
   await sendDue();
 }
 
+/** For hosting without a worker: keeps going until nothing is due, so a search with no mechanics nearby moves on at once. */
+export async function runDue(maxMs = 20_000) {
+  const end = Date.now() + maxMs;
+  do await tick();
+  while (await workDue() && Date.now() < end && await new Promise((resolve) => setTimeout(resolve, 300, true)));
+}
+/** Keep the same as the check in db/vercel/schedule.sql. */
+const workDue = async () => (await one(pool, `select exists (select 1 from jobs where status = 'matching' and (wave_ends_at is null or wave_ends_at <= now()))
+  or exists (select 1 from notifications where status = 'queued' and send_after <= now()) as due`))!.due as boolean;
+
 /** Slow tick: warnings and clean-up. */
 export async function housekeeping() {
   await lateMechanics();

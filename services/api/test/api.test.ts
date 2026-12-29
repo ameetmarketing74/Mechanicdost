@@ -1,3 +1,4 @@
+import Fastify from 'fastify';
 import { createHmac, createSign, generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { housekeeping, tick } from '../src/background.ts';
@@ -5,7 +6,9 @@ import { many, one, pool } from '../src/db.ts';
 import { notifyDispatchers, sendDue } from '../src/notify.ts';
 import { forgetKeys, verifyGoogle } from '../src/connectors/google.ts';
 import { cashfree, testGateway } from '../src/connectors/gateway.ts';
-import { connectors } from '../src/connectors/index.ts';
+import { connectors, supabaseStorage } from '../src/connectors/index.ts';
+import { AppError } from '../src/errors.ts';
+import { backgroundRoutes } from '../src/routes/background.ts';
 import { isNight } from '../src/pricing.ts';
 import { toCsv } from '../src/csv.ts';
 import { ADMIN, app, Client, driver, endWave, HERE, mechanic, PASSWORD, photo, reset, signIn, signInStaff, sos } from './helpers.ts';
@@ -766,5 +769,61 @@ describe('small rules', () => {
   });
   it('escapes spreadsheet formulas', () => {
     expect(toCsv(['a'], [{ a: '=1+1' }, { a: -5 }, { a: 'x,"y"' }])).toContain(`'=1+1\r\n-5\r\n"x,""y"""`);
+  });
+});
+
+describe('hosting without a worker', () => {
+  async function hosted() {
+    await pool.query(`create schema if not exists vault; drop table if exists vault.decrypted_secrets; create table vault.decrypted_secrets (name text, decrypted_secret text)`);
+    const server = Fastify();
+    server.setErrorHandler((error: any, _request, reply) => reply.code(error instanceof AppError ? error.status : 500).send({ error: error.code }));
+    await server.register(backgroundRoutes, { prefix: '/internal' });
+    const call = (url: string, payload: object, secret?: string) => server.inject({ method: 'POST', url: `/internal/${url}`, payload, headers: secret ? { authorization: `Bearer ${secret}` } : {} });
+    return { server, call };
+  }
+
+  it('does the work only for the database', async () => {
+    const { server, call } = await hosted();
+    const { c, vehicle } = await driver();
+    const { id } = await c.ok('POST', '/jobs', sos(vehicle.id));
+    // No secret in the vault yet: nobody gets in.
+    expect((await call('background', {}, 'undefined')).statusCode).toBe(403);
+    await pool.query(`insert into vault.decrypted_secrets values ('mechanicdost_background', 'right')`);
+    for (const secret of [undefined, 'wrong']) expect((await call('background', {}, secret)).statusCode).toBe(403);
+    expect((await one(pool, 'select status from jobs where id = $1', [id]))!.status).toBe('matching');
+    // One call goes through every empty wave.
+    expect((await call('background', { slow: true }, 'right')).statusCode).toBe(200);
+    expect((await one(pool, 'select status from jobs where id = $1', [id]))!.status).toBe('no_supply');
+    expect((await one(pool, `select count(*) from notifications where status = 'queued' and send_after <= now()`))!.count).toBe(0);
+    await server.close();
+  });
+
+  it('makes the first administrator link', async () => {
+    const { server, call } = await hosted();
+    await pool.query(`insert into vault.decrypted_secrets values ('mechanicdost_background', 'right')`);
+    expect((await call('admin-link', { email: ADMIN }, 'wrong')).statusCode).toBe(403);
+    expect((await call('admin-link', { email: ADMIN }, 'right')).json().link).toContain('/set-password#');
+    await server.close();
+  });
+
+  it('is not offered on an ordinary server', async () => {
+    expect((await app.inject({ method: 'POST', url: '/internal/background', payload: {} })).statusCode).toBe(404);
+  });
+
+  it('keeps files in a private bucket', async () => {
+    const files = new Map<string, Buffer>();
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: any) => {
+      expect(init.headers).toMatchObject({ apikey: 'k', authorization: 'Bearer k' });
+      if (init.method === 'POST') { files.set(url, Buffer.from(init.body)); return new Response('{}'); }
+      return files.has(url) ? new Response(new Uint8Array(files.get(url)!)) : new Response('', { status: 400 });
+    }) as typeof fetch;
+    try {
+      const storage = supabaseStorage({ url: 'https://x.test', key: 'k', bucket: 'uploads' });
+      await storage.put('a', Buffer.from('photo'), 'image/png');
+      expect([...files.keys()]).toEqual(['https://x.test/storage/v1/object/uploads/a']);
+      expect((await storage.get('a')).toString()).toBe('photo');
+      await expect(storage.get('b')).rejects.toThrow('storage GET 400');
+    } finally { globalThis.fetch = fetchBefore; }
   });
 });

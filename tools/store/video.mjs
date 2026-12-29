@@ -13,7 +13,7 @@ import { open, OUT } from './lib.mjs';
 const [, , app = 'driver', lang = 'en', stills] = process.argv, FPS = 30, partner = app === 'mechanic';
 /** caption, picture, seconds, where the finger taps (app units) */
 const STORY = {
-  driver: [['scene', null, 2.6], ['home', 'b-repair-01-home', 2.6, [200, 480]], ['safety', 'b-repair-02-safety', 2, [206, 856]], ['fault', 'b-repair-03-fault', 2.4, [112, 140]], ['search', 'b-repair-05-searching', 2.4], ['way', 'b-repair-08-mechanic-on-the-way', 3.4], ['arrived', 'b-repair-09-mechanic-arrived', 2.4], ['approve', 'b-repair-10-estimate', 3.4, [272, 856]], ['repair', 'b-repair-12-repair-in-progress', 2.4], ['bill', 'b-repair-16-send-bill-to-owner', 3.2, [206, 856]], ['end', null, 3.2]],
+  driver: [['scene', null, 2.6], ['home', 'b-repair-01-home', 2.6, [200, 480]], ['safety', 'b-repair-02-safety', 2, [206, 856]], ['fault', 'b-repair-03-fault', 2.4, [112, 140]], ['search', 'b-repair-05-searching', 2.4], ['way', 'b-repair-08-mechanic-on-the-way', 3.4], ['arrived', 'b-repair-09-mechanic-arrived', 2.4], ['approve', 'b-repair-10-estimate', 3.4, [272, 856]], ['repair', 'b-repair-12-repair-in-progress', 2.4], ['bill', 'b-repair-17-sent-to-owner', 3.2], ['end', null, 3.2]],
   mechanic: [['scene', null, 2.4], ['home', 'b-repair-01-online', 2.4, [206, 134]], ['alert', 'b-repair-02-job-alert', 3.2, [206, 800]], ['way', 'b-repair-04-on-the-way', 3, [206, 856]], ['code', 'b-repair-05-arrival-code', 2], ['check', 'b-repair-06-check-the-fault', 2.2, [206, 856]], ['estimate', 'b-repair-07-estimate', 3, [206, 856]], ['repair', 'b-repair-10-photos-and-bill', 2.4, [206, 856]], ['bill', 'b-repair-12-make-the-bill', 3.4, [206, 856]], ['done', 'b-repair-16-job-complete', 2.8], ['end', null, 3.2]],
 }[app];
 let at = 0;

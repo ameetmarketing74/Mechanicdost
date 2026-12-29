@@ -16,6 +16,7 @@ export const config = {
   databasePoolMax: Number(env.DATABASE_POOL_MAX || 20),
   secret: required('APP_SECRET', 'dev-secret-change-me'),
   websiteUrl: required('WEBSITE_URL', 'http://localhost:3000'),
+  crmUrl: required('CRM_URL', 'http://localhost:3001'),
   corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001').split(','),
   uploadDir: env.UPLOAD_DIR ?? './uploads',
   /** Fixed login code for development. Never active in production. */

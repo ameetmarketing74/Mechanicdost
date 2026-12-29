@@ -2,17 +2,18 @@
 
 import { dateTime } from '@md/web';
 import { useState, type FormEvent } from 'react';
-import { Card, Fields, formValues, Page, Table, Tabs, Tag, useAction, useDialog, type Field } from '@/components/ui';
+import { Button, Card, Fields, formValues, Page, Table, Tabs, Tag, useAction, useDialog, type Field } from '@/components/ui';
 import { send, useApi } from '@/lib/api';
 import { ROLES } from '@/lib/names';
 
-const ACTIONS: Record<string, string> = { assign: 'Assigned a mechanic', reassign: 'Changed the mechanic', approve_document: 'Approved a document', refuse_document: 'Refused a document', update_mechanic: 'Changed a mechanic', block: 'Blocked a user', unblock: 'Unblocked a user', update_rate: 'Changed a rate', settlement: 'Recorded money received', adjustment: 'Corrected a balance', resolve_dispute: 'Resolved a dispute', open_corridor: 'Showed a stretch', close_corridor: 'Hid a stretch', update_settings: 'Changed settings', update_staff: 'Changed staff access' };
+const ACTIONS: Record<string, string> = { assign: 'Assigned a mechanic', reassign: 'Changed the mechanic', approve_document: 'Approved a document', refuse_document: 'Refused a document', update_mechanic: 'Changed a mechanic', block: 'Blocked a user', unblock: 'Unblocked a user', update_rate: 'Changed a rate', settlement: 'Recorded money received', adjustment: 'Corrected a balance', resolve_dispute: 'Resolved a dispute', open_corridor: 'Showed a stretch', close_corridor: 'Hid a stretch', update_settings: 'Changed settings', update_staff: 'Changed staff access', password_link: 'Made a password link' };
 
 export default function Settings() {
   const [tab, setTab] = useState<'rules' | 'staff' | 'log'>('rules');
   const { data, error, reload } = useApi('admin/settings');
   const { busy, run } = useAction();
   const ask = useDialog();
+  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
   const s = data?.settings;
   const fields: [string, Field[]][] = !s ? [] : [
     ['Finding a mechanic', [{ name: 'radii', label: 'Search distances in km, near to far', value: s.wave_radii_km.join(', '), hint: 'One round for each distance.' }, { name: 'wave_seconds', label: 'Seconds per round', type: 'number', value: s.wave_seconds }]],
@@ -31,11 +32,13 @@ export default function Settings() {
       await reload();
     }, 'Settings saved. New jobs use them at once.');
   };
-  const staff = (p?: any) => ask({ title: p ? `Change ${p.name}` : 'Add a staff member', submit: 'Save', done: 'Saved', fields: [{ name: 'name', label: 'Name', value: p?.name }, { name: 'phone', label: 'Mobile number', type: 'tel', value: p?.phone }, { name: 'role', label: 'Role', type: 'select', value: p?.role ?? 'dispatcher', options: Object.entries(ROLES) }, { name: 'active', label: 'Can sign in', type: 'checkbox', value: p?.active ?? true }], onSubmit: (v) => send('PUT', 'admin/staff', { ...v, active: v.active === 'on' }).then(reload) });
+  const staff = (p?: any) => ask({ title: p ? `Change ${p.name}` : 'Add a staff member', submit: 'Save', done: 'Saved', fields: [{ name: 'name', label: 'Name', value: p?.name }, { name: 'email', label: 'Email', type: 'email', value: p?.email ?? '' }, { name: 'phone', label: 'Mobile number', type: 'tel', value: p?.phone ?? '', optional: true, hint: 'Needed for alert messages about jobs.' }, { name: 'role', label: 'Role', type: 'select', value: p?.role ?? 'dispatcher', options: Object.entries(ROLES) }, { name: 'active', label: 'Can sign in', type: 'checkbox', value: p?.active ?? true }], onSubmit: async (v) => { const saved = await send('PUT', 'admin/staff', { ...v, ...(p && { id: p.id }), active: v.active === 'on' }); setLink(saved.passwordLink ? { name: v.name!, url: saved.passwordLink } : null); await reload(); } });
   return <Page title="Settings" error={error} actions={tab === 'staff' && <button className="button" onClick={() => staff()}>Add a staff member</button>}>
     <Tabs value={tab} onChange={setTab} options={[['rules', 'Rules and fees'], ['staff', 'Staff'], ['log', 'Change log']]} />
     {tab === 'rules' && s && <form onSubmit={save} className="stack"><div className="grid two">{fields.map(([title, list]) => <Card key={title} title={title}><div className="fields"><Fields fields={list} /></div></Card>)}</div><div><button className="button" disabled={busy}>Save settings</button></div></form>}
-    {tab === 'staff' && <Table head={['Name', 'Phone', 'Role', 'Access', '']} rows={data?.staff} empty="No staff yet.">{(p) => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.phone}</td><td>{ROLES[p.role]}</td><td><Tag tone={p.active ? 'good' : 'quiet'}>{p.active ? 'Can sign in' : 'Stopped'}</Tag></td><td><button className="link" onClick={() => staff(p)}>Change</button></td></tr>}</Table>}
+    {tab === 'staff' && link && <Card title={`Password link for ${link.name}`} className="accent"><p className="muted">Send this to {link.name} privately. Anyone with the link can choose the password. It works once, within 24 hours, and is not shown again.</p>
+      <div className="row"><input className="search" readOnly aria-label="Password link" value={link.url} onFocus={(e) => e.target.select()} /><Button action={() => navigator.clipboard.writeText(link.url)} done="Link copied">Copy link</Button></div></Card>}
+    {tab === 'staff' && <Table head={['Name', 'Email', 'Phone', 'Role', 'Access', '']} rows={data?.staff} empty="No staff yet.">{(p) => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.email ?? 'Not set'}</td><td>{p.phone}</td><td>{ROLES[p.role]}</td><td><Tag tone={!p.active ? 'quiet' : p.has_password ? 'good' : 'warn'}>{!p.active ? 'Stopped' : p.has_password ? 'Can sign in' : 'No password yet'}</Tag></td><td>{p.active && p.email && <><Button kind="plain small" action={async () => setLink({ name: p.name, url: (await send('POST', `admin/staff/${p.id}/password-link`)).passwordLink })}>New password link</Button> </>}<button className="link" onClick={() => staff(p)}>Change</button></td></tr>}</Table>}
     {tab === 'log' && <Table head={['When', 'Who', 'What', 'Details']} rows={data?.log} empty="No changes yet.">{(l) => <tr key={l.id}><td>{dateTime(l.created_at)}</td><td>{l.actor}</td><td>{ACTIONS[l.action] ?? l.action}</td><td className="wrap"><small>{Object.entries(l.data ?? {}).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(', ')}</small></td></tr>}</Table>}
   </Page>;
 }

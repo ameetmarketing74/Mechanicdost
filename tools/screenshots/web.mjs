@@ -58,8 +58,7 @@ if (what === 'website') {
   mkdirSync(folder, { recursive: true });
   const page = await open(context);
   await page.goto(`${CRM}/login`); await page.screenshot({ path: join(folder, '01-login.png') });
-  await page.fill('input', process.env.STAFF_PHONE ?? '9000000000'); await page.click('button.button');
-  await page.waitForSelector('[autocomplete=one-time-code]'); await page.fill('input', '123456'); await page.click('button.button'); await page.waitForURL(`${CRM}/`);
+  await page.fill('[type=email]', process.env.STAFF_EMAIL ?? 'admin@example.com'); await page.fill('[type=password]', process.env.STAFF_PASSWORD ?? 'mechanicdost-demo'); await page.click('button.button'); await page.waitForURL(`${CRM}/`);
   const jobs = await (await context.request.get(`${CRM}/api/admin/jobs`)).json();
   const job = (status) => `/jobs/${jobs.find((j) => j.status === status)?.id}`;
   const pages = [['dashboard', '/'], ['live-board', '/live'], ['jobs', '/jobs'], ['new-job-for-a-caller', '/jobs/new'], ['job-without-mechanic', job('no_supply')], ['job-waiting-for-approval', job('estimate_sent')], ['mechanics', '/mechanics'], ['id-review', '/documents'], ['fleets-and-drivers', '/customers'], ['leads', '/leads'], ['payments', '/money'], ['rate-card', '/rates'], ['disputes', '/disputes'], ['photo-audit', '/photos'], ['coverage', '/coverage'], ['settings', '/settings']];

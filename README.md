@@ -24,7 +24,7 @@ createdb md && export DATABASE_URL=postgres://localhost/md
 npm install && npm install --prefix services/api
 cd services/api
 npm run migrate
-ADMIN_PHONE=+919000000000 npm run seed -- --demo   # demo people, trucks and jobs
+npm run seed -- --demo   # demo people, trucks and jobs
 npm start            # API on :4000
 npm run worker       # in a second terminal: alerts, reminders, clean-up
 ```
@@ -36,11 +36,10 @@ cd apps/driver && flutter run                  # Android emulator reaches the AP
 cd apps/mechanic && flutter run
 ```
 
-While developing, the login code is always `123456`.
+The CRM opens with `admin@example.com` and the password `mechanicdost-demo`. In the apps, the login code is always `123456` while developing.
 
 | Demo login | Who |
 | --- | --- |
-| 9000000000 | CRM administrator |
 | 9811000001 | Truck owner with four trucks |
 | 9811000010 to 9811000013 | Drivers: mechanic on the way, estimate waiting, no mechanic found, free |
 | 9800000010 to 9800000015 | Mechanics: 9800000012 is free, 9800000015 waits for ID review |

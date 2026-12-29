@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const phone = z.string().transform((v) => v.replace(/[\s-]/g, '').replace(/^(\+?91|0)?(?=[6-9]\d{9}$)/, '+91'))
   .pipe(z.string().regex(/^\+91[6-9]\d{9}$/));
+export const email = z.string().trim().toLowerCase().max(200).pipe(z.email());
 export const id = z.uuid();
 export const params = z.object({ id });
 export const fault = z.enum(['engine', 'tyre', 'battery', 'clutch', 'brake', 'electrical', 'overheating', 'other']);

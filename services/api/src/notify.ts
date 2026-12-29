@@ -113,7 +113,8 @@ export async function sendDue(limit = 50) {
       if (user && !user.deleted_at) {
         const { title, body } = templates[n.template]!(n.data);
         const lang = user.language as 'hi' | 'en';
-        if (n.channel === 'sms') await connectors.sms.send(user.phone, body[lang], n.template);
+        if (n.channel !== 'push' && !user.phone) { /* staff without a mobile number */ }
+        else if (n.channel === 'sms') await connectors.sms.send(user.phone, body[lang], n.template);
         else if (n.channel === 'voice') await connectors.voice.announce(user.phone, body[lang]);
         else if (user.push_token) {
           const data = Object.fromEntries(Object.entries(n.data).map(([k, v]) => [k, String(v)]));

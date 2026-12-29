@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { housekeeping, tick } from './background.ts';
 import { buildApp } from './app.ts';
-import { pool } from './db.ts';
+import { pool, type Db } from './db.ts';
+import { hashPassword, seedAdmin } from './staff.ts';
 
 /**
  * Invented people and jobs for local development and screenshots, created through the real API.
@@ -20,17 +21,22 @@ const MECHANICS = [
 /** Drawn pictures from services/api/demo. */
 const picture = (name: string) => readFileSync(new URL(`../demo/${name}.jpg`, import.meta.url));
 
+export const DEMO_ADMIN = { email: 'admin@example.com', password: 'mechanicdost-demo' };
+
 export async function seedDemo() {
   const app = await buildApp();
   type Api = (method: string, url: string, body?: unknown, type?: string) => Promise<any>;
   let address = 0;
-  async function signIn(phone: string, as: string): Promise<Api> {
+  const caller = () => {
     const remoteAddress = `10.1.0.${++address}`;
-    const call = (token: string): Api => async (method, url, body, type) => {
+    return (token: string): Api => async (method, url, body, type) => {
       const r = await app.inject({ method: method as 'GET', remoteAddress, url: `/v1${url}`, headers: { ...(token && { authorization: `Bearer ${token}` }), ...(type && { 'content-type': type }) }, ...(body !== undefined && { payload: body as object }) });
       if (r.statusCode !== 200) throw new Error(`${method} ${url}: ${r.body}`);
       return r.headers['content-type']?.toString().includes('json') ? r.json() : r.body;
     };
+  };
+  async function signIn(phone: string, as: string): Promise<Api> {
+    const call = caller();
     await call('')('POST', '/auth/otp', { phone });
     return call((await call('')('POST', '/auth/verify', { phone, code: '123456', app: as })).token);
   }
@@ -38,7 +44,10 @@ export async function seedDemo() {
     (await api('POST', `/media?kind=${kind}${jobId ? `&jobId=${jobId}` : ''}`, picture(name), 'image/jpeg')).id;
 
   await pool.query(`update settings set helpline = '1800-000-0000', night_start = '00:00', night_end = '00:00'`);
-  const admin = await signIn('+919000000000', 'admin');
+  await seedAdmin(pool as unknown as Db, DEMO_ADMIN.email);
+  await pool.query('update staff set password_hash = $2 where email = $1', [DEMO_ADMIN.email, await hashPassword(DEMO_ADMIN.password)]);
+  const desk = caller();
+  const admin = desk((await desk('')('POST', '/auth/staff', DEMO_ADMIN)).token);
   await admin('PATCH', '/me', { name: 'Priya Nair' });
   await pool.query('update corridor_segments set live = true');
 
@@ -156,7 +165,7 @@ export async function seedDemo() {
     if (stage === 'contacted') await admin('POST', `/admin/leads/${lead.id}/activities`, { kind: 'task', body: 'Call back about night shifts', dueAt: new Date(Date.now() + 86_400_000).toISOString() });
   }
   for (const [phone, name, role] of [['9000000001', 'Arjun Rao', 'dispatcher'], ['9000000002', 'Neha Gupta', 'verifier'], ['9000000003', 'Sameer Joshi', 'finance']]) {
-    await admin('PUT', '/admin/staff', { phone, name, role, active: true });
+    await admin('PUT', '/admin/staff', { email: `${name.split(' ')[0]!.toLowerCase()}@example.com`, phone, name, role, active: true });
   }
   await app.close();
 }

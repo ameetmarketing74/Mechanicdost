@@ -46,7 +46,7 @@ export function Button({ children, action, done, kind = '', disabled }: { childr
   return <button type="button" className={`button ${kind}`} disabled={busy || disabled} onClick={() => run(action, done)}>{children}</button>;
 }
 
-export interface Field { name: string; label: string; type?: 'text' | 'number' | 'tel' | 'textarea' | 'select' | 'datetime-local' | 'checkbox' | 'time'; options?: [string, string][]; value?: string | number | boolean; optional?: boolean; hint?: string; placeholder?: string; min?: number }
+export interface Field { name: string; label: string; type?: 'text' | 'number' | 'tel' | 'email' | 'textarea' | 'select' | 'datetime-local' | 'checkbox' | 'time'; options?: [string, string][]; value?: string | number | boolean; optional?: boolean; hint?: string; placeholder?: string; min?: number }
 
 export function Fields({ fields }: { fields: Field[] }) {
   return <>{fields.map((f) => <label key={f.name} className={f.type === 'checkbox' ? 'check' : 'field'}>

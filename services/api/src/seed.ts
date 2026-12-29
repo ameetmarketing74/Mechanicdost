@@ -1,6 +1,8 @@
 import { pathToFileURL } from 'node:url';
 import { config } from './config.ts';
 import { pool, type Db } from './db.ts';
+import { email } from './schemas.ts';
+import { seedAdmin } from './staff.ts';
 
 /**
  * Starting prices and corridor shapes. PLACEHOLDERS: every price must be replaced from the pilot's
@@ -31,16 +33,12 @@ export async function seedBase(db: Db) {
   }
 }
 
-/** Creates the first administrator from ADMIN_PHONE. */
-export async function seedAdmin(db: Db, phone: string) {
-  const { rows } = await db.query(`insert into users (phone, name, language, roles) values ($1, 'Admin', 'en', '{staff}')
-    on conflict (phone) do update set roles = array(select distinct r from unnest(users.roles || excluded.roles) r) returning id`, [phone]);
-  await db.query(`insert into staff (user_id, role) values ($1, 'admin') on conflict (user_id) do update set role = 'admin', active = true`, [rows[0].id]);
-}
-
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   await seedBase(pool as unknown as Db);
-  if (process.env.ADMIN_PHONE) await seedAdmin(pool as unknown as Db, process.env.ADMIN_PHONE);
+  if (process.env.ADMIN_EMAIL) {
+    const link = await seedAdmin(pool as unknown as Db, email.parse(process.env.ADMIN_EMAIL));
+    console.log(`Open this link within 24 hours to choose the administrator's password. It works once. Do not share it.\n${link}`);
+  }
   // Demo people are added once, and never to the real database.
   if (process.argv.includes('--demo') && (await pool.query('select 1 from jobs limit 1')).rowCount === 0) {
     if (config.production) throw new Error('Demo data is not allowed in production');

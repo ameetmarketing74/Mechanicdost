@@ -8,7 +8,7 @@ Any Postgres 16 or later with the PostGIS extension works. Choose the Mumbai reg
 
 1. Create an empty database and turn on PostGIS.
 2. Put its address in `DATABASE_URL`. If the provider gives a pooled and a direct address, use the direct one, because the worker uses row locks and long-lived connections.
-3. From `services/api`, run `npm run migrate`, then `ADMIN_PHONE=+91XXXXXXXXXX npm run seed`. That number becomes the first CRM administrator. Do not add `--demo` on the real database.
+3. From `services/api`, run `npm run migrate`, then `ADMIN_EMAIL=you@example.com npm run seed`, with the same `APP_SECRET` and `CRM_URL` as the API. It prints a one-time link where the first CRM administrator chooses a password. The link works for 24 hours, once the CRM is online. Run the command again for a new link, for example if the password is lost. Do not add `--demo` on the real database.
 
 ### On Supabase
 

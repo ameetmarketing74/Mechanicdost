@@ -8,6 +8,7 @@ import { audit } from '../events.ts';
 import * as jobs from '../jobs.ts';
 import { notify } from '../notify.ts';
 import * as s from '../schemas.ts';
+import { passwordLink } from '../staff.ts';
 import { jobList } from './jobs.ts';
 
 const search = z.object({ q: z.string().max(100).default(''), status: z.string().max(30).default('') });
@@ -360,7 +361,7 @@ export async function adminRoutes(app: FastifyInstance) {
     await currentStaff(request, 'admin');
     const [settings, staff, log] = await Promise.all([
       one(pool, 'select * from settings'),
-      many(pool, 'select u.id, u.name, u.phone, st.role, st.active from staff st join users u on u.id = st.user_id order by u.name'),
+      many(pool, 'select u.id, u.name, u.phone, st.email, st.password_hash is not null as has_password, st.role, st.active from staff st join users u on u.id = st.user_id order by u.name'),
       many(pool, 'select a.*, u.name as actor from audit_log a left join users u on u.id = a.actor_id order by a.id desc limit 100'),
     ]);
     return { settings, staff, log };
@@ -385,15 +386,42 @@ export async function adminRoutes(app: FastifyInstance) {
   });
   app.put('/admin/staff', async (request) => {
     const admin = await currentStaff(request, 'admin');
-    const b = z.object({ phone: s.phone, name: s.text(80), role: z.enum(['admin', 'dispatcher', 'verifier', 'finance', 'sales']), active: z.boolean() }).parse(request.body);
-    await tx(async (db) => {
-      const user = (await one(db, `insert into users (phone, name, language, roles) values ($1, $2, 'en', '{staff}') on conflict (phone) do update
-        set name = excluded.name, roles = array(select distinct r from unnest(users.roles || excluded.roles) r) returning id`, [b.phone, b.name]))!;
-      if (user.id === admin.id && (!b.active || b.role !== 'admin')) throw invalid('own_account');
-      await db.query('insert into staff (user_id, role, active) values ($1, $2, $3) on conflict (user_id) do update set role = excluded.role, active = excluded.active', [user.id, b.role, b.active]);
-      if (!b.active) await db.query(`delete from sessions where user_id = $1 and app = 'admin'`, [user.id]);
-      await audit(db, admin.id, 'update_staff', 'user', user.id, { role: b.role, active: b.active });
+    const b = z.object({
+      id: s.id.optional(), email: s.email, name: s.text(80), phone: s.phone.optional(),
+      role: z.enum(['admin', 'dispatcher', 'verifier', 'finance', 'sales']), active: z.boolean(),
+    }).parse(request.body);
+    if (b.id === admin.id && (!b.active || b.role !== 'admin')) throw invalid('own_account');
+    try {
+      return await tx(async (db) => {
+        let id = b.id;
+        if (id) {
+          if (!await one(db, 'select 1 from staff where user_id = $1 for update', [id])) throw notFound();
+          // A driver or mechanic who is also staff keeps their number, because they sign in to the app with it.
+          await db.query(`update users set name = $2, phone = case when $3::text is null and not roles <@ '{staff}' then phone else $3 end where id = $1`,
+            [id, b.name, b.phone ?? null]);
+        } else {
+          if (b.phone && await one(db, 'select 1 from staff join users u on u.id = user_id where u.phone = $1', [b.phone])) throw conflict('phone_taken');
+          id = (await one(db, `insert into users (phone, name, language, roles) values ($1, $2, 'en', '{staff}') on conflict (phone) do update
+            set name = excluded.name, roles = array(select distinct r from unnest(users.roles || excluded.roles) r) returning id`, [b.phone ?? null, b.name]))!.id as string;
+        }
+        await db.query(`insert into staff (user_id, email, role, active) values ($1, $2, $3, $4) on conflict (user_id) do update
+          set email = excluded.email, role = excluded.role, active = excluded.active`, [id, b.email, b.role, b.active]);
+        if (!b.active) await db.query(`delete from sessions where user_id = $1 and app = 'admin'`, [id]);
+        await audit(db, admin.id, 'update_staff', 'user', id, { email: b.email, role: b.role, active: b.active });
+        return { id, passwordLink: !b.id && b.active ? await passwordLink(db, id) : null };
+      });
+    } catch (error: any) {
+      if (error.code === '23505') throw conflict(String(error.constraint).includes('email') ? 'email_taken' : 'phone_taken');
+      throw error;
+    }
+  });
+  app.post('/admin/staff/:id/password-link', async (request) => {
+    const admin = await currentStaff(request, 'admin');
+    const { id } = s.params.parse(request.params);
+    return tx(async (db) => {
+      const link = await passwordLink(db, id);
+      await audit(db, admin.id, 'password_link', 'user', id);
+      return { passwordLink: link };
     });
-    return { ok: true };
   });
 }

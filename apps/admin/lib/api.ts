@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const MESSAGES: Record<string, string> = {
-  offline: 'The server cannot be reached. Trying again.', forbidden: 'Your role does not allow this.', wrong_code: 'That code is wrong or has expired.',
-  too_many_codes: 'Too many tries. Wait 10 minutes.', too_many_requests: 'Too many tries. Wait 10 minutes.', mechanic_unavailable: 'This mechanic is no longer free.',
+  offline: 'The server cannot be reached. Trying again.', forbidden: 'Your role does not allow this.', wrong_login: 'The email or password is wrong.',
+  too_many_tries: 'Too many tries. Wait 15 minutes.', link_expired: 'This link has expired or was already used. Ask for a new one.', email_taken: 'Another staff member has this email.', phone_taken: 'Another person has this mobile number.', no_access: 'Turn on sign-in for this person first.',
+  too_many_requests: 'Too many tries. Wait 10 minutes.', mechanic_unavailable: 'This mechanic is no longer free.',
   wrong_status: 'The job has moved on. The page now shows the latest state.', already_reviewed: 'Someone else reviewed this already.', already_resolved: 'This is already resolved.',
   vehicle_has_open_job: 'This truck already has an open job.', invalid_input: 'Some details are not right. Check the form.', own_account: 'You cannot change your own access.',
   mechanic_busy: 'This mechanic already has a job.', reason_required: 'Give a reason.', not_found: 'This record no longer exists.',

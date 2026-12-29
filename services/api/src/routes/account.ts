@@ -7,6 +7,7 @@ import { conflict, invalid, notFound } from '../errors.ts';
 import { loadJob } from '../jobs.ts';
 import { quote } from '../pricing.ts';
 import * as s from '../schemas.ts';
+import { setPassword, signInStaff } from '../staff.ts';
 
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'audio/mp4', 'audio/aac', 'audio/mpeg', 'audio/ogg', 'application/pdf'];
 const JOB_MEDIA = ['fault_photo', 'voice_note', 'diagnosis', 'before', 'after', 'old_part', 'part', 'part_bill', 'evidence'] as const;
@@ -18,8 +19,19 @@ export async function accountRoutes(app: FastifyInstance) {
   });
 
   app.post('/auth/verify', { config: { rateLimit: { max: 200, timeWindow: '10 minutes' } } }, async (request) => {
-    const body = z.object({ phone: s.phone, code: z.string().regex(/^\d{6}$/), app: z.enum(['driver', 'mechanic', 'admin']) }).parse(request.body);
+    const body = z.object({ phone: s.phone, code: z.string().regex(/^\d{6}$/), app: z.enum(['driver', 'mechanic']) }).parse(request.body);
     return { token: await verifyOtp(body.phone, body.code, body.app) };
+  });
+
+  // CRM staff
+  app.post('/auth/staff', { config: { rateLimit: { max: 50, timeWindow: '10 minutes' } } }, async (request) => {
+    const body = z.object({ email: s.email, password: z.string().min(1).max(200) }).parse(request.body);
+    return { token: await signInStaff(body.email, body.password) };
+  });
+  app.post('/auth/staff/password', { config: { rateLimit: { max: 50, timeWindow: '10 minutes' } } }, async (request) => {
+    const body = z.object({ token: z.string().max(500), password: z.string().min(12).max(200) }).parse(request.body);
+    await setPassword(body.token, body.password);
+    return { ok: true };
   });
 
   app.post('/auth/logout', async (request) => { await signOut(request); return { ok: true }; });

@@ -124,7 +124,7 @@ export async function jobRoutes(app: FastifyInstance) {
     const otherId = viewer === 'mechanic' ? job.driver_id ?? job.created_by : job.mechanic_id;
     const other = otherId && await one(pool, 'select phone from users where id = $1', [otherId]);
     if (!other) throw conflict('nobody_to_call');
-    const masked = await connectors.voice.connect(user.phone, other.phone);
+    const masked = user.phone && await connectors.voice.connect(user.phone, other.phone);
     return masked ? { masked: true } : { masked: false, phone: other.phone };
   });
 }

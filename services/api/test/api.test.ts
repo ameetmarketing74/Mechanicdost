@@ -1,12 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { housekeeping, tick } from '../src/background.ts';
 import { many, one, pool } from '../src/db.ts';
+import { notifyDispatchers, sendDue } from '../src/notify.ts';
 import { isNight } from '../src/pricing.ts';
 import { toCsv } from '../src/csv.ts';
-import { app, Client, driver, endWave, HERE, mechanic, photo, reset, signIn, sos } from './helpers.ts';
+import { ADMIN, app, Client, driver, endWave, HERE, mechanic, PASSWORD, photo, reset, signIn, signInStaff, sos } from './helpers.ts';
 
 let admin: Client;
-beforeEach(async () => { await reset(); admin = await signIn('admin', '+919000000000'); });
+beforeEach(async () => { await reset(); admin = await signInStaff(); });
 afterAll(async () => { await app.close(); await pool.end(); });
 
 async function accepted(extra: object = {}) {
@@ -48,15 +49,58 @@ describe('login', () => {
     await c.ok('POST', '/auth/verify', { phone: c.phone, code: '123456', app: 'driver' });
     expect((await c.raw('POST', '/auth/verify', { phone: c.phone, code: '123456', app: 'driver' })).status).toBe(401);
   });
-  it('keeps non-staff out of the CRM and sales staff out of money', async () => {
-    const c = new Client('+919822222222');
-    await c.ok('POST', '/auth/otp', { phone: c.phone });
-    expect((await c.raw('POST', '/auth/verify', { phone: c.phone, code: '123456', app: 'admin' })).status).toBe(403);
-    await admin.ok('PUT', '/admin/staff', { phone: c.phone, name: 'Sales', role: 'sales', active: true });
-    const sales = await signIn('admin', c.phone);
+  it('keeps drivers out of the CRM and sales staff out of money', async () => {
+    const c = await signIn('driver');
+    expect((await c.raw('POST', '/auth/verify', { phone: c.phone, code: '123456', app: 'admin' })).status).toBe(400);
+    expect((await c.raw('GET', '/admin/leads')).status).toBe(403);
+    // Someone who is both staff and a driver gets staff access only through the CRM sign-in.
+    const { passwordLink } = await admin.ok('PUT', '/admin/staff', { email: 'Sales@Example.com', phone: c.phone, name: 'Sales', role: 'sales', active: true });
+    expect((await c.ok('GET', '/me')).staffRole).toBeUndefined();
+    await c.ok('POST', '/auth/staff/password', { token: passwordLink.split('#')[1], password: PASSWORD });
+    const sales = await signInStaff('sales@example.com');
     await sales.ok('GET', '/admin/leads');
     expect((await sales.raw('GET', '/admin/money')).status).toBe(403);
     expect((await sales.raw('GET', '/admin/documents')).status).toBe(403);
+    expect((await sales.raw('POST', `/admin/staff/${admin.id}/password-link`)).status).toBe(403);
+  });
+  it('lets staff choose a password once per link', async () => {
+    const add = (extra: object) => admin.raw('PUT', '/admin/staff', { email: 'neha@example.com', name: 'Neha', role: 'verifier', active: true, ...extra });
+    const { id, passwordLink } = (await add({})).body;
+    const c = new Client(''), token = passwordLink.split('#')[1];
+    const signIn = (password: string) => c.raw('POST', '/auth/staff', { email: 'neha@example.com', password });
+    const choose = (t: string, password: string) => c.raw('POST', '/auth/staff/password', { token: t, password });
+    expect((await signIn('')).status).toBe(400);
+    expect((await signIn('anything at all')).body.error).toBe('wrong_login'); // no password chosen yet
+    expect((await choose(token, 'short')).status).toBe(400);
+    expect((await choose(`${admin.id}.${token.split('.').slice(1).join('.')}`, PASSWORD)).status).toBe(410); // someone else's account
+    expect((await choose(token, PASSWORD)).status).toBe(200);
+    expect((await choose(token, 'another long password')).status).toBe(410);
+    const neha = await signInStaff('neha@example.com');
+    // Resetting signs out everywhere and ends the old password.
+    const again = (await admin.ok('POST', `/admin/staff/${id}/password-link`)).passwordLink.split('#')[1];
+    expect((await choose(again, 'another long password')).status).toBe(200);
+    expect((await neha.raw('GET', '/me')).status).toBe(401);
+    expect((await signIn(PASSWORD)).status).toBe(401);
+    // The change log never holds a link.
+    expect(JSON.stringify(await many(pool, 'select * from audit_log'))).not.toContain('set-password');
+    expect((await add({})).body.error).toBe('email_taken');
+    await admin.ok('PUT', '/admin/staff', { id, email: 'neha@example.com', name: 'Neha', role: 'verifier', active: false });
+    expect((await signIn('another long password')).status).toBe(401);
+    expect((await admin.raw('POST', `/admin/staff/${id}/password-link`)).body.error).toBe('no_access');
+    expect((await admin.raw('PUT', '/admin/staff', { id: admin.id, email: ADMIN, name: 'Me', role: 'sales', active: true })).body.error).toBe('own_account');
+  });
+  it('stops password guessing, also when guesses arrive together', async () => {
+    const c = new Client(''), guess = (password: string) => c.raw('POST', '/auth/staff', { email: ADMIN, password });
+    const results = await Promise.all(Array.from({ length: 14 }, (_, i) => guess(`wrong guess ${i}`)));
+    expect(results.filter((r) => r.status === 401)).toHaveLength(10);
+    expect((await guess(PASSWORD)).body.error).toBe('too_many_tries');
+    await pool.query(`update staff set login_tries_since = now() - interval '16 minutes'`);
+    expect((await guess(PASSWORD)).status).toBe(200);
+  });
+  it('alerts staff who have no mobile number without failing', async () => {
+    await notifyDispatchers(pool as any, 1001, 'test');
+    await sendDue();
+    expect(await many(pool, `select 1 from notifications where status <> 'sent'`)).toHaveLength(0);
   });
 });
 

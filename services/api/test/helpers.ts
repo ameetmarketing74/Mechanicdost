@@ -3,9 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { buildApp } from '../src/app.ts';
 import { pool, type Db } from '../src/db.ts';
 import { migrate } from '../src/migrate.ts';
-import { seedAdmin, seedBase } from '../src/seed.ts';
+import { seedBase } from '../src/seed.ts';
+import { hashPassword, seedAdmin } from '../src/staff.ts';
 
 export const HERE = { lat: 28.09, lng: 76.62 };
+export const ADMIN = 'admin@example.com', PASSWORD = 'a long test password';
+const adminHash = hashPassword(PASSWORD);
 export let app: FastifyInstance;
 
 export async function reset() {
@@ -20,7 +23,8 @@ export async function reset() {
     where schemaname = 'public' and tablename not in ('schema_migrations', 'spatial_ref_sys')); end $$`);
   await pool.query('insert into settings default values');
   await seedBase(pool as unknown as Db);
-  await seedAdmin(pool as unknown as Db, '+919000000000');
+  await seedAdmin(pool as unknown as Db, ADMIN);
+  await pool.query('update staff set password_hash = $1', [await adminHash]);
   // Fixed night window, so results do not depend on when the tests run.
   await pool.query(`update settings set night_start = '00:00', night_end = '00:00'`);
 }
@@ -50,10 +54,17 @@ export class Client {
   }
 }
 
-export async function signIn(as: 'driver' | 'mechanic' | 'admin', phone = nextPhone()) {
+export async function signIn(as: 'driver' | 'mechanic', phone = nextPhone()) {
   const c = new Client(phone);
   await c.ok('POST', '/auth/otp', { phone });
   c.token = (await c.ok('POST', '/auth/verify', { phone, code: '123456', app: as })).token;
+  c.id = (await c.ok('GET', '/me')).id;
+  return c;
+}
+
+export async function signInStaff(email = ADMIN, password = PASSWORD) {
+  const c = new Client('');
+  c.token = (await c.ok('POST', '/auth/staff', { email, password })).token;
   c.id = (await c.ok('GET', '/me')).id;
   return c;
 }

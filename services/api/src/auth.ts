@@ -8,7 +8,7 @@ import { AppError, forbidden, invalid } from './errors.ts';
 export type App = 'driver' | 'mechanic' | 'admin';
 export type StaffRole = 'admin' | 'dispatcher' | 'verifier' | 'finance' | 'sales';
 export interface User {
-  id: string; phone: string; name: string | null; language: 'hi' | 'en'; roles: string[]; app: App; staffRole?: StaffRole;
+  id: string; phone: string | null; name: string | null; language: 'hi' | 'en'; roles: string[]; app: App; staffRole?: StaffRole;
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -28,7 +28,7 @@ export async function requestOtp(phone: string) {
   if (!reviewer) await connectors.sms.send(phone, `${code} is your MechanicDost login code. Do not share it.`, 'login_code');
 }
 
-export async function verifyOtp(phone: string, code: string, app: App) {
+export async function verifyOtp(phone: string, code: string, app: Exclude<App, 'admin'>) {
   // Count the attempt before comparing, so parallel guesses cannot get past the limit.
   const otp = await one(pool,
     `update otp_codes set attempts = attempts + 1
@@ -40,11 +40,6 @@ export async function verifyOtp(phone: string, code: string, app: App) {
   const used = await pool.query('update otp_codes set used_at = now() where id = $1 and used_at is null', [otp.id]);
   if (used.rowCount === 0) throw new AppError(401, 'wrong_code');
 
-  if (app === 'admin') {
-    const staff = await one(pool,
-      'select 1 from staff s join users u on u.id = s.user_id where u.phone = $1 and s.active', [phone]);
-    if (!staff) throw forbidden();
-  }
   const user = await one(pool,
     `insert into users (phone, roles) values ($1, $2)
      on conflict (phone) do update set roles =
@@ -54,9 +49,13 @@ export async function verifyOtp(phone: string, code: string, app: App) {
   if (app === 'mechanic') {
     await pool.query('insert into mechanic_profiles (user_id) values ($1) on conflict do nothing', [user!.id]);
   }
+  return newSession(user!.id, app);
+}
+
+export async function newSession(userId: string, app: App) {
   const token = randomBytes(32).toString('base64url');
   await pool.query(`insert into sessions (token_hash, user_id, app, expires_at) values ($1, $2, $3, now() + make_interval(days => $4))`,
-    [sha256(token), user!.id, app, SESSION_DAYS[app]]);
+    [sha256(token), userId, app, SESSION_DAYS[app]]);
   return token;
 }
 
@@ -70,7 +69,7 @@ export async function currentUser(request: FastifyRequest, app?: App): Promise<U
   const row = token && await one(pool,
     `select u.id, u.phone, u.name, u.language, u.roles::text[] as roles, s.app, st.role as staff_role
      from sessions s join users u on u.id = s.user_id
-     left join staff st on st.user_id = u.id and st.active
+     left join staff st on st.user_id = u.id and st.active and s.app = 'admin'
      where s.token_hash = $1 and s.expires_at > now() and u.blocked_at is null and u.deleted_at is null`, [sha256(token)]);
   if (!row) throw new AppError(401, 'signed_out');
   if (app && row.app !== app) throw forbidden();
